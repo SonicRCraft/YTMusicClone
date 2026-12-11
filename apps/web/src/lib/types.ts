@@ -5,36 +5,19 @@ export type StorageBackend = "minio" | "local";
 export interface AuthStatus {
   connected: boolean;
   mode: "account" | "guest";
-  auth_method: "google_oauth" | "cookies" | "guest";
-  expired: boolean;
+  auth_method: "google" | "email" | "guest";
+  user_id: string | null;
   account_name: string | null;
-  account_handle: string | null;
+  account_email: string | null;
   avatar_url: string | null;
-  has_cookies_file: boolean;
-  google_client_configured: boolean;
+  google_oauth_enabled: boolean;
+  google_redirect_uri: string | null;
   error: string | null;
 }
 
-export interface GoogleOAuthConfigStatus {
-  configured: boolean;
-  client_id_preview: string | null;
-}
-
-export interface GoogleOAuthStartResponse {
-  device_code: string;
-  user_code: string;
-  verification_url: string;
-  verification_url_complete: string;
-  expires_in: int_or_num;
-  interval: number;
-}
-
-type int_or_num = number;
-
-export interface GoogleOAuthPollResponse {
-  status: "pending" | "authorized" | "failed";
-  auth: AuthStatus | null;
-  error: string | null;
+export interface AuthSessionResponse {
+  auth: AuthStatus;
+  token: string;
 }
 
 export interface NetworkInfo {

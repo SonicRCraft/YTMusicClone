@@ -24,7 +24,6 @@ from app.core.database import (
 )
 from app.models.schemas import BatchDownloadRequest, BatchEnqueueResponse, DownloadJob, DownloadRequest
 from app.services import minio_service
-from app.services.auth_service import get_cookies_file_path
 from app.services.tagger import fetch_cover_art, tag_audio_file
 from app.services.ytmusic_service import get_track_lyrics
 
@@ -111,7 +110,7 @@ class DownloadManager:
         self._executor: ThreadPoolExecutor | None = None
         self._cancelled_ids: set[str] = set()
         self._active_ids: set[str] = set()
-        self._subscribers: set[asyncio.Queue[str]] = set()
+        self._subscribers: dict[str, set[asyncio.Queue[str]]] = {}
         self._running = False
 
     async def start(self) -> None:
@@ -145,26 +144,30 @@ class DownloadManager:
             self._executor = None
         self._queue = None
 
-    def _emit_sync(self, event_type: str, payload: Any) -> None:
+    def _emit_sync(self, user_id: str, event_type: str, payload: Any) -> None:
         if self._loop and not self._loop.is_closed():
-            self._loop.call_soon_threadsafe(self._broadcast_nowait, event_type, payload)
+            self._loop.call_soon_threadsafe(self._broadcast_nowait, user_id, event_type, payload)
 
-    def _broadcast_nowait(self, event_type: str, payload: Any) -> None:
+    def _broadcast_nowait(self, user_id: str, event_type: str, payload: Any) -> None:
+        subs = self._subscribers.get(user_id)
+        if not subs:
+            return
         message = json.dumps({"type": event_type, "data": payload})
         dead: list[asyncio.Queue[str]] = []
-        for sub in self._subscribers:
+        for sub in subs:
             try:
                 sub.put_nowait(message)
             except asyncio.QueueFull:
                 dead.append(sub)
         for sub in dead:
-            self._subscribers.discard(sub)
+            subs.discard(sub)
 
-    async def subscribe(self) -> AsyncGenerator[str, None]:
+    async def subscribe(self, user_id: str) -> AsyncGenerator[str, None]:
         q: asyncio.Queue[str] = asyncio.Queue(maxsize=200)
-        self._subscribers.add(q)
+        subs = self._subscribers.setdefault(user_id, set())
+        subs.add(q)
         try:
-            snapshot = [DownloadJob(**j).model_dump() for j in db_list_downloads(limit=200)]
+            snapshot = [DownloadJob(**j).model_dump() for j in db_list_downloads(user_id=user_id, limit=200)]
             yield f"data: {json.dumps({'type': 'snapshot', 'data': snapshot})}\n\n"
             while True:
                 try:
@@ -173,14 +176,17 @@ class DownloadManager:
                 except asyncio.TimeoutError:
                     yield ": keep-alive\n\n"
         finally:
-            self._subscribers.discard(q)
+            subs.discard(q)
+            if not subs:
+                self._subscribers.pop(user_id, None)
 
-    def enqueue(self, req: DownloadRequest) -> DownloadJob:
-        settings = get_settings()
+    def enqueue(self, req: DownloadRequest, *, user_id: str) -> DownloadJob:
+        settings = get_settings(user_id=user_id)
         fmt = (req.output_format or settings["output_format"]).lower()
         bitrate = req.bitrate or settings["bitrate"]
 
         job_dict = db_create_download(
+            user_id=user_id,
             video_id=req.video_id,
             title=req.title,
             artist=req.artist,
@@ -194,15 +200,15 @@ class DownloadManager:
             bitrate=bitrate,
         )
         job = DownloadJob(**job_dict)
-        self._broadcast_nowait("job_created", job.model_dump())
+        self._broadcast_nowait(user_id, "job_created", job.model_dump())
         if self._queue is not None:
             self._queue.put_nowait(job.id)
         return job
 
-    def enqueue_batch(self, req: BatchDownloadRequest) -> BatchEnqueueResponse:
-        settings = get_settings()
+    def enqueue_batch(self, req: BatchDownloadRequest, *, user_id: str) -> BatchEnqueueResponse:
+        settings = get_settings(user_id=user_id)
         skip_dups = settings["skip_duplicates"] if req.skip_duplicates is None else req.skip_duplicates
-        existing_done = get_completed_video_ids() if skip_dups else set()
+        existing_done = get_completed_video_ids(user_id=user_id) if skip_dups else set()
 
         enqueued: list[DownloadJob] = []
         skipped_count = 0
@@ -219,12 +225,12 @@ class DownloadManager:
                     "bitrate": track.bitrate or req.bitrate,
                 }
             )
-            enqueued.append(self.enqueue(merged))
+            enqueued.append(self.enqueue(merged, user_id=user_id))
 
         return BatchEnqueueResponse(enqueued=enqueued, skipped_count=skipped_count)
 
-    def retry(self, job_id: str) -> DownloadJob | None:
-        job_dict = db_get_download(job_id)
+    def retry(self, job_id: str, *, user_id: str) -> DownloadJob | None:
+        job_dict = db_get_download(job_id, user_id=user_id)
         if not job_dict:
             return None
         self._cancelled_ids.discard(job_id)
@@ -239,13 +245,13 @@ class DownloadManager:
         if not updated:
             return None
         job = DownloadJob(**updated)
-        self._broadcast_nowait("job_updated", job.model_dump())
+        self._broadcast_nowait(user_id, "job_updated", job.model_dump())
         if self._queue is not None:
             self._queue.put_nowait(job.id)
         return job
 
-    def cancel_or_delete(self, job_id: str) -> bool:
-        job_dict = db_get_download(job_id)
+    def cancel_or_delete(self, job_id: str, *, user_id: str) -> bool:
+        job_dict = db_get_download(job_id, user_id=user_id)
         if not job_dict:
             return False
 
@@ -260,18 +266,18 @@ class DownloadManager:
                 error_message="Dibatalkan oleh pengguna.",
             )
             if updated:
-                self._broadcast_nowait("job_updated", DownloadJob(**updated).model_dump())
+                self._broadcast_nowait(user_id, "job_updated", DownloadJob(**updated).model_dump())
             return True
 
-        deleted = db_delete_download(job_id)
+        deleted = db_delete_download(job_id, user_id=user_id)
         if deleted:
-            self._broadcast_nowait("job_deleted", {"id": job_id})
+            self._broadcast_nowait(user_id, "job_deleted", {"id": job_id})
         return deleted
 
-    def clear_completed(self) -> int:
-        count = db_clear_completed()
-        snapshot = [DownloadJob(**j).model_dump() for j in db_list_downloads(limit=200)]
-        self._broadcast_nowait("snapshot", snapshot)
+    def clear_completed(self, *, user_id: str) -> int:
+        count = db_clear_completed(user_id=user_id)
+        snapshot = [DownloadJob(**j).model_dump() for j in db_list_downloads(user_id=user_id, limit=200)]
+        self._broadcast_nowait(user_id, "snapshot", snapshot)
         return count
 
     async def _worker_loop(self, worker_idx: int) -> None:
@@ -307,7 +313,7 @@ class DownloadManager:
                     error_message=str(exc),
                 )
                 if updated:
-                    self._emit_sync("job_updated", DownloadJob(**updated).model_dump())
+                    self._emit_sync(updated["user_id"], "job_updated", DownloadJob(**updated).model_dump())
             finally:
                 self._active_ids.discard(job_id)
                 if self._queue is not None:
@@ -318,9 +324,11 @@ class DownloadManager:
         if not job or job_id in self._cancelled_ids:
             return
 
+        user_id = str(job["user_id"])
+
         def emit_job(updated_row: dict[str, Any] | None) -> None:
             if updated_row:
-                self._emit_sync("job_updated", DownloadJob(**updated_row).model_dump())
+                self._emit_sync(user_id, "job_updated", DownloadJob(**updated_row).model_dump())
 
         if not minio_service.is_configured():
             emit_job(
@@ -336,7 +344,7 @@ class DownloadManager:
             )
             return
 
-        settings = get_settings()
+        settings = get_settings(user_id=user_id)
         ffmpeg_path = ensure_ffmpeg()
         if not ffmpeg_path:
             raise RuntimeError("FFmpeg tidak ditemukan. Pastikan imageio-ffmpeg atau FFmpeg terpasang.")
@@ -393,7 +401,7 @@ class DownloadManager:
             output_format=out_format,
             bitrate=bitrate,
             ffmpeg_path=ffmpeg_path,
-            cookies_file=get_cookies_file_path(),
+            cookies_file=None,
             progress_hook=progress_hook,
             postprocessor_hook=postprocessor_hook,
         )
@@ -469,7 +477,7 @@ class DownloadManager:
 
         try:
             emit_job(db_update_download(job_id, status="uploading", progress=99.7, speed=None, eta=None))
-            object_key = minio_service.build_object_key(
+            object_key = f"users/{user_id}/" + minio_service.build_object_key(
                 settings["filename_template"],
                 job,
                 final_ext,

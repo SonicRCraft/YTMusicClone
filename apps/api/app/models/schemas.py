@@ -11,43 +11,30 @@ StorageBackend = Literal["minio", "local"]
 class AuthStatus(BaseModel):
     connected: bool
     mode: Literal["account", "guest"]
-    auth_method: Literal["google_oauth", "cookies", "guest"] = "guest"
-    expired: bool = False
+    auth_method: Literal["google", "email", "guest"] = "guest"
+    user_id: str | None = None
     account_name: str | None = None
-    account_handle: str | None = None
+    account_email: str | None = None
     avatar_url: str | None = None
-    has_cookies_file: bool = False
-    google_client_configured: bool = False
+    google_oauth_enabled: bool = False
+    google_redirect_uri: str | None = None
     error: str | None = None
 
 
-class GoogleOAuthConfigStatus(BaseModel):
-    configured: bool
-    client_id_preview: str | None = None
+class AuthRegisterRequest(BaseModel):
+    name: str = Field(..., min_length=1, max_length=100)
+    email: str = Field(..., min_length=3, max_length=255)
+    password: str = Field(..., min_length=6, max_length=128)
 
 
-class GoogleOAuthStartRequest(BaseModel):
-    client_id: str | None = None
-    client_secret: str | None = None
+class AuthLoginRequest(BaseModel):
+    email: str = Field(..., min_length=3, max_length=255)
+    password: str = Field(..., min_length=1, max_length=128)
 
 
-class GoogleOAuthStartResponse(BaseModel):
-    device_code: str
-    user_code: str
-    verification_url: str
-    verification_url_complete: str
-    expires_in: int
-    interval: int
-
-
-class GoogleOAuthPollRequest(BaseModel):
-    device_code: str = Field(..., min_length=4)
-
-
-class GoogleOAuthPollResponse(BaseModel):
-    status: Literal["pending", "authorized", "failed"]
-    auth: AuthStatus | None = None
-    error: str | None = None
+class AuthSessionResponse(BaseModel):
+    auth: AuthStatus
+    token: str
 
 
 class NetworkInfo(BaseModel):
@@ -57,16 +44,18 @@ class NetworkInfo(BaseModel):
     localhost_url: str
 
 
-class AuthConnectCookiesRequest(BaseModel):
-    cookies_txt: str = Field(..., min_length=10)
+class UserTrackPayload(BaseModel):
+    video_id: str = Field(..., min_length=5)
+    title: str
+    artist: str
+    album: str | None = None
+    duration: str | None = None
+    thumbnail_url: str | None = None
 
 
-class AuthConnectHeadersRequest(BaseModel):
-    raw_headers: str = Field(..., min_length=10)
-
-
-class AuthImportBrowserRequest(BaseModel):
-    browser: Literal["chrome", "edge", "firefox", "brave"]
+class CreatePlaylistRequest(BaseModel):
+    title: str = Field(..., min_length=1, max_length=120)
+    description: str | None = None
 
 
 class TrackItem(BaseModel):

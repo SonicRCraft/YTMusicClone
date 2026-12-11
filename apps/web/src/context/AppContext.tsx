@@ -243,12 +243,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         connected: false,
         mode: "guest",
         auth_method: "guest",
-        expired: false,
+        user_id: null,
         account_name: null,
-        account_handle: null,
+        account_email: null,
         avatar_url: null,
-        has_cookies_file: false,
-        google_client_configured: false,
+        google_oauth_enabled: false,
+        google_redirect_uri: null,
         error: null,
       });
     }
@@ -264,18 +264,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   useEffect(() => {
-    void refreshAuth();
-    void refreshSettings();
-  }, [refreshAuth, refreshSettings]);
+    const sp = new URLSearchParams(window.location.search);
+    const authErr = sp.get("auth_error");
+    if (authErr) {
+      pushToast("error", authErr);
+      sp.delete("auth_error");
+      const next = sp.toString();
+      window.history.replaceState({}, "", next ? `${window.location.pathname}?${next}` : window.location.pathname);
+    }
+  }, [pushToast]);
 
-  // Real-time SSE listener for Download Queue
   useEffect(() => {
-    if (!isOnline) return;
+    void refreshAuth();
+  }, [refreshAuth]);
+
+  useEffect(() => {
+    void refreshSettings();
+  }, [refreshSettings, authStatus?.connected, authStatus?.user_id]);
+
+  // Real-time SSE listener for Download Queue (per authenticated user)
+  useEffect(() => {
+    if (!isOnline || !authStatus?.connected) {
+      setDownloads([]);
+      return;
+    }
     let source: EventSource | null = null;
     let reconnectTimer: number | null = null;
 
     const connect = () => {
-      source = new EventSource(apiUrl("/api/events/downloads"));
+      source = new EventSource(apiUrl("/api/events/downloads"), { withCredentials: true });
       source.onmessage = (event) => {
         try {
           const payload = JSON.parse(event.data) as {
@@ -327,7 +344,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       source?.close();
       if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
     };
-  }, [isOnline]);
+  }, [isOnline, authStatus?.connected, authStatus?.user_id]);
 
   const completedByVideoId = useMemo(() => {
     const map = new Map<string, DownloadJob>();
@@ -768,6 +785,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const enqueueTrack = useCallback(
     async (track: TrackItem, overrides?: { output_format?: AudioFormat; bitrate?: string }) => {
+      if (!authStatus?.connected) {
+        pushToast("info", "Silakan masuk (Login) terlebih dahulu untuk mengunduh lagu.");
+        setAuthModalOpen(true);
+        return;
+      }
       try {
         await api.enqueueDownload(track, overrides);
         pushToast("success", `Ditambahkan ke antrean: ${track.title}`);
@@ -775,12 +797,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         pushToast("error", err instanceof Error ? err.message : "Gagal menambahkan unduhan.");
       }
     },
-    [pushToast]
+    [authStatus?.connected, pushToast]
   );
 
   const enqueueBatchTracks = useCallback(
     async (tracks: TrackItem[]) => {
       if (!tracks.length) return;
+      if (!authStatus?.connected) {
+        pushToast("info", "Silakan masuk (Login) terlebih dahulu untuk mengunduh lagu.");
+        setAuthModalOpen(true);
+        return;
+      }
       try {
         const res = await api.enqueueBatch(tracks);
         if (res.enqueued.length > 0) {

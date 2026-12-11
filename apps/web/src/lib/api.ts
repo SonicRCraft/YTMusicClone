@@ -4,12 +4,10 @@ import type {
   AlbumSummary,
   ArtistDetail,
   AudioFormat,
+  AuthSessionResponse,
   AuthStatus,
   BatchEnqueueResponse,
   DownloadJob,
-  GoogleOAuthConfigStatus,
-  GoogleOAuthPollResponse,
-  GoogleOAuthStartResponse,
   HomeFeedResponse,
   MoodFeedResponse,
   NetworkInfo,
@@ -26,6 +24,7 @@ import type {
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(apiUrl(url), {
     ...init,
+    credentials: "include",
     headers: {
       ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
       ...(init?.headers ?? {}),
@@ -48,43 +47,19 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 export const api = {
   // Auth
   getAuthStatus: () => request<AuthStatus>("/api/auth/status"),
-  getGoogleOAuthConfig: () => request<GoogleOAuthConfigStatus>("/api/auth/google/config"),
-  startGoogleOAuth: (payload?: { client_id?: string; client_secret?: string }) =>
-    request<GoogleOAuthStartResponse>("/api/auth/google/start", {
+  register: (payload: { name: string; email: string; password: string }) =>
+    request<AuthSessionResponse>("/api/auth/register", {
       method: "POST",
-      body: JSON.stringify(payload ?? {}),
+      body: JSON.stringify(payload),
     }),
-  pollGoogleOAuth: (device_code: string) =>
-    request<GoogleOAuthPollResponse>("/api/auth/google/poll", {
+  login: (payload: { email: string; password: string }) =>
+    request<AuthSessionResponse>("/api/auth/login", {
       method: "POST",
-      body: JSON.stringify({ device_code }),
+      body: JSON.stringify(payload),
     }),
-  connectCookiesText: (cookies_txt: string) =>
-    request<AuthStatus>("/api/auth/connect/cookies", {
+  logout: () =>
+    request<AuthStatus>("/api/auth/logout", {
       method: "POST",
-      body: JSON.stringify({ cookies_txt }),
-    }),
-  connectCookiesFile: (file: File) => {
-    const form = new FormData();
-    form.append("file", file);
-    return request<AuthStatus>("/api/auth/connect/cookies-file", {
-      method: "POST",
-      body: form,
-    });
-  },
-  connectHeaders: (raw_headers: string) =>
-    request<AuthStatus>("/api/auth/connect/headers", {
-      method: "POST",
-      body: JSON.stringify({ raw_headers }),
-    }),
-  importBrowser: (browser: "chrome" | "edge" | "firefox" | "brave") =>
-    request<AuthStatus>("/api/auth/import-browser", {
-      method: "POST",
-      body: JSON.stringify({ browser }),
-    }),
-  disconnectAuth: () =>
-    request<AuthStatus>("/api/auth/disconnect", {
-      method: "DELETE",
     }),
 
   // Home, Moods, Search & Browse
@@ -119,7 +94,33 @@ export const api = {
 
   // Library
   getLikedSongs: () => request<PlaylistDetail>("/api/library/liked"),
+  likeTrack: (track: { video_id: string; title: string; artist: string; album?: string | null; duration?: string | null; thumbnail_url?: string | null }) =>
+    request<{ ok: boolean }>("/api/library/liked", {
+      method: "POST",
+      body: JSON.stringify(track),
+    }),
+  unlikeTrack: (videoId: string) =>
+    request<{ ok: boolean }>(`/api/library/liked/${encodeURIComponent(videoId)}`, {
+      method: "DELETE",
+    }),
   getLibraryPlaylists: () => request<PlaylistSummary[]>("/api/library/playlists"),
+  createPlaylist: (title: string, description?: string) =>
+    request<PlaylistSummary>("/api/library/playlists", {
+      method: "POST",
+      body: JSON.stringify({ title, description }),
+    }),
+  deletePlaylist: (playlistId: string) =>
+    request<{ ok: boolean }>(`/api/library/playlists/${encodeURIComponent(playlistId)}`, {
+      method: "DELETE",
+    }),
+  addTrackToPlaylist: (
+    playlistId: string,
+    track: { video_id: string; title: string; artist: string; album?: string | null; duration?: string | null; thumbnail_url?: string | null }
+  ) =>
+    request<{ ok: boolean }>(`/api/library/playlists/${encodeURIComponent(playlistId)}/tracks`, {
+      method: "POST",
+      body: JSON.stringify(track),
+    }),
   getLibraryAlbums: () => request<AlbumSummary[]>("/api/library/albums"),
 
   // Downloads

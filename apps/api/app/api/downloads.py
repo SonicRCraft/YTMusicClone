@@ -4,9 +4,9 @@ import re
 import tempfile
 import zipfile
 from pathlib import Path
-from typing import Iterator
+from typing import Any, Iterator
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse, StreamingResponse
 
 from app.core.database import get_completed_video_ids, get_download, list_downloads
@@ -17,7 +17,7 @@ from app.models.schemas import (
     DownloadRequest,
     ZipExportRequest,
 )
-from app.services import minio_service
+from app.services import auth_service, minio_service
 from app.services.download_manager import download_manager
 from app.services.tagger import sanitize_filename_part
 
@@ -67,32 +67,43 @@ def _parse_range_header(range_header: str, total_size: int) -> tuple[int, int] |
 
 
 @router.post("/downloads", response_model=DownloadJob)
-def enqueue_single_download(payload: DownloadRequest) -> DownloadJob:
-    return download_manager.enqueue(payload)
+def enqueue_single_download(
+    payload: DownloadRequest,
+    user: dict[str, Any] = Depends(auth_service.require_current_user),
+) -> DownloadJob:
+    return download_manager.enqueue(payload, user_id=user["id"])
 
 
 @router.post("/downloads/batch", response_model=BatchEnqueueResponse)
-def enqueue_batch_download(payload: BatchDownloadRequest) -> BatchEnqueueResponse:
-    return download_manager.enqueue_batch(payload)
+def enqueue_batch_download(
+    payload: BatchDownloadRequest,
+    user: dict[str, Any] = Depends(auth_service.require_current_user),
+) -> BatchEnqueueResponse:
+    return download_manager.enqueue_batch(payload, user_id=user["id"])
 
 
 @router.get("/downloads/queue", response_model=list[DownloadJob])
 def get_download_queue(
     status: str | None = Query(default=None),
     limit: int = Query(default=200, ge=1, le=500),
+    user: dict[str, Any] = Depends(auth_service.require_current_user),
 ) -> list[DownloadJob]:
-    return [DownloadJob(**row) for row in list_downloads(status=status, limit=limit)]
+    return [DownloadJob(**row) for row in list_downloads(user_id=user["id"], status=status, limit=limit)]
 
 
 @router.get("/downloads/downloaded-ids", response_model=list[str])
-def get_downloaded_video_ids() -> list[str]:
-    return sorted(get_completed_video_ids())
+def get_downloaded_video_ids(
+    user: dict[str, Any] = Depends(auth_service.require_current_user),
+) -> list[str]:
+    return sorted(get_completed_video_ids(user_id=user["id"]))
 
 
 @router.get("/events/downloads")
-async def stream_download_events() -> StreamingResponse:
+async def stream_download_events(
+    user: dict[str, Any] = Depends(auth_service.require_current_user),
+) -> StreamingResponse:
     return StreamingResponse(
-        download_manager.subscribe(),
+        download_manager.subscribe(user_id=user["id"]),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache",
@@ -103,8 +114,11 @@ async def stream_download_events() -> StreamingResponse:
 
 
 @router.post("/downloads/{job_id}/retry", response_model=DownloadJob)
-def retry_download(job_id: str) -> DownloadJob:
-    job = download_manager.retry(job_id)
+def retry_download(
+    job_id: str,
+    user: dict[str, Any] = Depends(auth_service.require_current_user),
+) -> DownloadJob:
+    job = download_manager.retry(job_id, user_id=user["id"])
     if not job:
         raise HTTPException(status_code=404, detail="Item antrean tidak ditemukan.")
     return job
@@ -114,28 +128,34 @@ def retry_download(job_id: str) -> DownloadJob:
 def remove_or_cancel_download(
     job_id: str,
     delete_file: bool = Query(default=False),
+    user: dict[str, Any] = Depends(auth_service.require_current_user),
 ) -> dict[str, bool]:
-    job = get_download(job_id)
+    job = get_download(job_id, user_id=user["id"])
     if delete_file and job and minio_service.is_minio_path(job.get("file_path")):
         try:
             minio_service.delete_object(job["file_path"])
         except Exception:
             pass
-    ok = download_manager.cancel_or_delete(job_id)
+    ok = download_manager.cancel_or_delete(job_id, user_id=user["id"])
     if not ok:
         raise HTTPException(status_code=404, detail="Item antrean tidak ditemukan.")
     return {"ok": True}
 
 
 @router.post("/downloads/clear-completed")
-def clear_completed_downloads() -> dict[str, int]:
-    cleared = download_manager.clear_completed()
+def clear_completed_downloads(
+    user: dict[str, Any] = Depends(auth_service.require_current_user),
+) -> dict[str, int]:
+    cleared = download_manager.clear_completed(user_id=user["id"])
     return {"cleared": cleared}
 
 
 @router.get("/downloads/{job_id}/file")
-def download_audio_file(job_id: str):
-    job = get_download(job_id)
+def download_audio_file(
+    job_id: str,
+    user: dict[str, Any] = Depends(auth_service.require_current_user),
+):
+    job = get_download(job_id, user_id=user["id"])
     if not job or job["status"] != "completed" or not job.get("file_path"):
         raise HTTPException(status_code=404, detail="File audio belum tersedia.")
 
@@ -170,9 +190,13 @@ def download_audio_file(job_id: str):
 
 
 @router.get("/downloads/{job_id}/stream")
-def stream_downloaded_audio(job_id: str, request: Request):
+def stream_downloaded_audio(
+    job_id: str,
+    request: Request,
+    user: dict[str, Any] = Depends(auth_service.require_current_user),
+):
     """Stream completed audio file (MinIO or local) with HTTP Range support for mobile/iOS background playback."""
-    job = get_download(job_id)
+    job = get_download(job_id, user_id=user["id"])
     if not job or job["status"] != "completed" or not job.get("file_path"):
         raise HTTPException(status_code=404, detail="File audio belum tersedia.")
 
@@ -233,12 +257,15 @@ def stream_downloaded_audio(job_id: str, request: Request):
 
 
 @router.post("/downloads/zip")
-def export_downloads_zip(payload: ZipExportRequest) -> StreamingResponse:
+def export_downloads_zip(
+    payload: ZipExportRequest,
+    user: dict[str, Any] = Depends(auth_service.require_current_user),
+) -> StreamingResponse:
     items: list[tuple[str, str]] = []
     seen_names: set[str] = set()
 
     for job_id in payload.download_ids:
-        job = get_download(job_id)
+        job = get_download(job_id, user_id=user["id"])
         if not job or job["status"] != "completed" or not job.get("file_path"):
             continue
         raw_path = str(job["file_path"])

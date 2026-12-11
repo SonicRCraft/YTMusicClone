@@ -7,6 +7,7 @@ from typing import Any
 
 from ytmusicapi import YTMusic
 
+from app.core import database as db
 from app.core.database import get_completed_video_ids, list_downloads
 from app.models.schemas import (
     AlbumDetail,
@@ -23,12 +24,11 @@ from app.models.schemas import (
     SearchResponse,
     TrackItem,
 )
-from app.services import auth_service, google_youtube_api
-from app.services.auth_service import get_ytmusic
+from app.services import google_youtube_api
 
 ALLOWED_SEARCH_FILTERS = {"songs", "albums", "artists", "playlists"}
 
-_HOME_CACHE: dict[str, Any] = {"ts": 0.0, "key": None, "response": None}
+_HOME_CACHE: dict[str, tuple[float, HomeFeedResponse]] = {}
 _MOODS_CACHE: dict[str, Any] = {"ts": 0.0, "moods": None}
 _CACHE_TTL_SEC = 300.0
 
@@ -46,11 +46,12 @@ INDONESIAN_MOODS: list[tuple[str, str, str]] = [
 ]
 
 
-def invalidate_home_cache() -> None:
-    """Clear cached Home/Mood feeds when auth credentials change."""
-    _HOME_CACHE["ts"] = 0.0
-    _HOME_CACHE["key"] = None
-    _HOME_CACHE["response"] = None
+def invalidate_home_cache(user_id: str | None = None) -> None:
+    """Clear cached Home/Mood feeds when auth credentials or library change."""
+    if user_id:
+        _HOME_CACHE.pop(f"user:{user_id}", None)
+        return
+    _HOME_CACHE.clear()
     _MOODS_CACHE["ts"] = 0.0
     _MOODS_CACHE["moods"] = None
 
@@ -183,7 +184,12 @@ def _normalize_playlist_summary(item: dict[str, Any]) -> PlaylistSummary | None:
     )
 
 
-def search_catalog(query: str, filter_name: str | None = None, limit: int = 30) -> SearchResponse:
+def search_catalog(
+    query: str,
+    filter_name: str | None = None,
+    limit: int = 30,
+    user_id: str | None = None,
+) -> SearchResponse:
     """Search YouTube Music catalog strictly excluding video items (audio/music only)."""
     normalized_filter = (filter_name or "").strip().lower() or None
     if normalized_filter == "all":
@@ -193,8 +199,8 @@ def search_catalog(query: str, filter_name: str | None = None, limit: int = 30) 
     if normalized_filter and normalized_filter not in ALLOWED_SEARCH_FILTERS:
         raise ValueError(f"Filter pencarian tidak dikenal: {normalized_filter}")
 
-    ytm, _ = get_ytmusic()
-    downloaded_ids = get_completed_video_ids()
+    ytm = _get_public_ytm()
+    downloaded_ids = get_completed_video_ids(user_id=user_id)
     raw_results = ytm.search(query=query, filter=normalized_filter, limit=limit)
 
     songs: list[TrackItem] = []
@@ -240,14 +246,14 @@ def search_catalog(query: str, filter_name: str | None = None, limit: int = 30) 
 def get_search_suggestions(query: str) -> list[str]:
     if not query.strip():
         return []
-    ytm, _ = get_ytmusic()
+    ytm = _get_public_ytm()
     suggestions = ytm.get_search_suggestions(query)
     return [s for s in suggestions if isinstance(s, str)][:8]
 
 
-def get_album_detail(browse_id: str) -> AlbumDetail:
-    ytm, _ = get_ytmusic()
-    downloaded_ids = get_completed_video_ids()
+def get_album_detail(browse_id: str, user_id: str | None = None) -> AlbumDetail:
+    ytm = _get_public_ytm()
+    downloaded_ids = get_completed_video_ids(user_id=user_id)
     raw = ytm.get_album(browse_id)
 
     album_title = raw.get("title") or "Untitled Album"
@@ -283,15 +289,51 @@ def get_album_detail(browse_id: str) -> AlbumDetail:
     )
 
 
-def get_playlist_detail(playlist_id: str, limit: int = 300) -> PlaylistDetail:
-    ytm, _ = get_ytmusic()
-    downloaded_ids = get_completed_video_ids()
+def get_playlist_detail(
+    playlist_id: str,
+    limit: int = 300,
+    user: dict[str, Any] | None = None,
+) -> PlaylistDetail:
+    user_id = str(user["id"]) if user else None
+    downloaded_ids = get_completed_video_ids(user_id=user_id)
+
+    if playlist_id.startswith("local-"):
+        if not user_id:
+            raise PermissionError("Silakan login untuk melihat playlist pribadi ini.")
+        found = db.get_user_playlist(user_id, playlist_id)
+        if not found:
+            raise PermissionError("Playlist pribadi tidak ditemukan atau bukan milik Anda.")
+        pl_row, track_rows = found
+        tracks = [
+            TrackItem(
+                video_id=t["video_id"],
+                title=t["title"],
+                artist=t["artist"],
+                album=t.get("album"),
+                track_number=idx,
+                duration=t.get("duration"),
+                thumbnail_url=upgrade_thumbnail_url(t.get("thumbnail_url"), size=600),
+                is_downloaded=t["video_id"] in downloaded_ids,
+            )
+            for idx, t in enumerate(track_rows, start=1)
+        ]
+        return PlaylistDetail(
+            playlist_id=pl_row["id"],
+            title=pl_row["title"],
+            author=user.get("name") if user else "Koleksi Anda",
+            track_count=len(tracks),
+            thumbnail_url=pl_row.get("thumbnail_url") or (tracks[0].thumbnail_url if tracks else None),
+            description=pl_row.get("description"),
+            tracks=tracks,
+        )
+
+    ytm = _get_public_ytm()
     clean_id = playlist_id[2:] if playlist_id.startswith("VL") else playlist_id
     try:
         raw = ytm.get_playlist(clean_id, limit=limit)
     except Exception:
-        if auth_service.is_google_oauth_connected():
-            return google_youtube_api.get_playlist_detail(clean_id, limit=limit)
+        if user and (user.get("google_access_token") or user.get("google_refresh_token")):
+            return google_youtube_api.get_playlist_detail(clean_id, limit=limit, user=user)
         raise
 
     author_obj = raw.get("author")
@@ -321,9 +363,9 @@ def get_playlist_detail(playlist_id: str, limit: int = 300) -> PlaylistDetail:
     )
 
 
-def get_artist_detail(channel_id: str) -> ArtistDetail:
-    ytm, _ = get_ytmusic()
-    downloaded_ids = get_completed_video_ids()
+def get_artist_detail(channel_id: str, user_id: str | None = None) -> ArtistDetail:
+    ytm = _get_public_ytm()
+    downloaded_ids = get_completed_video_ids(user_id=user_id)
     raw = ytm.get_artist(channel_id)
 
     artist_name = raw.get("name") or "Unknown Artist"
@@ -368,74 +410,87 @@ def get_artist_detail(channel_id: str) -> ArtistDetail:
     )
 
 
-def get_liked_songs(limit: int = 300) -> PlaylistDetail:
-    ytm, is_auth = get_ytmusic()
-    if is_auth:
-        downloaded_ids = get_completed_video_ids()
-        raw = ytm.get_liked_songs(limit=limit)
-        thumb = _pick_thumbnail(raw.get("thumbnails"), upgrade_size=1000)
+def get_liked_songs(limit: int = 300, *, user: dict[str, Any]) -> PlaylistDetail:
+    user_id = str(user["id"])
+    downloaded_ids = get_completed_video_ids(user_id=user_id)
+    tracks: list[TrackItem] = []
+    seen_ids: set[str] = set()
 
-        tracks: list[TrackItem] = []
-        for idx, t in enumerate(raw.get("tracks") or [], start=1):
-            norm = _normalize_track(t, downloaded_ids=downloaded_ids, track_number=idx)
-            if norm:
-                tracks.append(norm)
-
-        return PlaylistDetail(
-            playlist_id="LM",
-            title=raw.get("title") or "Liked Songs",
-            author="Koleksi Pribadi Anda",
-            track_count=len(tracks),
-            duration=raw.get("duration"),
-            thumbnail_url=thumb or (tracks[0].thumbnail_url if tracks else None),
-            description="Lagu-lagu yang Anda sukai di YouTube Music.",
-            tracks=tracks,
+    for idx, row in enumerate(db.list_liked_tracks(user_id, limit=limit), start=1):
+        vid = row["video_id"]
+        if vid in seen_ids:
+            continue
+        seen_ids.add(vid)
+        tracks.append(
+            TrackItem(
+                video_id=vid,
+                title=row["title"],
+                artist=row["artist"],
+                album=row.get("album"),
+                track_number=idx,
+                duration=row.get("duration"),
+                thumbnail_url=upgrade_thumbnail_url(row.get("thumbnail_url"), size=600),
+                is_downloaded=vid in downloaded_ids,
+            )
         )
 
-    if auth_service.is_google_oauth_connected():
-        return google_youtube_api.get_liked_songs(limit=min(limit, 200))
+    if user.get("google_access_token") or user.get("google_refresh_token"):
+        try:
+            g_liked = google_youtube_api.get_liked_songs(limit=min(limit, 200), user=user)
+            for t in g_liked.tracks:
+                if t.video_id in seen_ids:
+                    continue
+                seen_ids.add(t.video_id)
+                tracks.append(t)
+        except Exception:
+            pass
 
-    raise PermissionError("Hubungkan akun YouTube Music terlebih dahulu untuk melihat Liked Songs.")
+    return PlaylistDetail(
+        playlist_id="LM",
+        title="Liked Songs",
+        author=f"Koleksi {user.get('name') or 'Anda'}",
+        track_count=len(tracks),
+        thumbnail_url=tracks[0].thumbnail_url if tracks else None,
+        description="Lagu-lagu yang Anda sukai secara pribadi.",
+        tracks=tracks[:limit],
+    )
 
 
-def get_library_playlists(limit: int = 100) -> list[PlaylistSummary]:
-    ytm, is_auth = get_ytmusic()
-    if is_auth:
-        raw_items = ytm.get_library_playlists(limit=limit)
-        playlists: list[PlaylistSummary] = []
-        for item in raw_items:
-            norm = _normalize_playlist_summary(item)
-            if norm:
-                playlists.append(norm)
-        return playlists
+def get_library_playlists(limit: int = 100, *, user: dict[str, Any]) -> list[PlaylistSummary]:
+    user_id = str(user["id"])
+    playlists: list[PlaylistSummary] = []
 
-    if auth_service.is_google_oauth_connected():
-        return google_youtube_api.get_my_playlists(limit=limit)
+    for row in db.list_user_playlists(user_id):
+        playlists.append(
+            PlaylistSummary(
+                playlist_id=row["id"],
+                title=row["title"],
+                author=user.get("name") or "Koleksi Anda",
+                track_count=int(row.get("track_count") or 0),
+                thumbnail_url=upgrade_thumbnail_url(row.get("resolved_thumbnail"), size=600),
+                privacy="PRIVATE",
+            )
+        )
 
-    raise PermissionError("Hubungkan akun YouTube Music terlebih dahulu untuk melihat Playlist pribadi.")
+    if user.get("google_access_token") or user.get("google_refresh_token"):
+        try:
+            g_pls = google_youtube_api.get_my_playlists(limit=limit, user=user)
+            playlists.extend(g_pls)
+        except Exception:
+            pass
+
+    return playlists[:limit]
 
 
-def get_library_albums(limit: int = 100) -> list[AlbumSummary]:
-    ytm, is_auth = get_ytmusic()
-    if is_auth:
-        raw_items = ytm.get_library_albums(limit=limit)
-        albums: list[AlbumSummary] = []
-        for item in raw_items:
-            norm = _normalize_album_summary(item)
-            if norm:
-                albums.append(norm)
-        return albums
-
-    if auth_service.is_google_oauth_connected():
-        return []
-
-    raise PermissionError("Hubungkan akun YouTube Music terlebih dahulu untuk melihat Album tersimpan.")
+def get_library_albums(limit: int = 100, *, user: dict[str, Any]) -> list[AlbumSummary]:
+    _ = (limit, user)
+    return []
 
 
 def get_track_lyrics(video_id: str) -> str | None:
     """Safely fetch song lyrics from YouTube Music when available."""
     try:
-        ytm, _ = get_ytmusic()
+        ytm = _get_public_ytm()
         watch = ytm.get_watch_playlist(videoId=video_id)
         lyrics_id = watch.get("lyrics") if isinstance(watch, dict) else None
         if not lyrics_id:
@@ -450,9 +505,6 @@ def get_track_lyrics(video_id: str) -> str | None:
 
 
 def _get_public_ytm() -> YTMusic:
-    ytm, is_auth = get_ytmusic()
-    if is_auth:
-        return ytm
     return YTMusic(language="en", location="ID")
 
 
@@ -488,9 +540,11 @@ def _get_mood_chips() -> list[MoodChip]:
     return chips
 
 
-def _downloaded_tracks_list(limit: int = 16) -> list[TrackItem]:
+def _downloaded_tracks_list(limit: int = 16, user_id: str | None = None) -> list[TrackItem]:
+    if not user_id:
+        return []
     items: list[TrackItem] = []
-    for row in list_downloads(status="completed", limit=limit):
+    for row in list_downloads(user_id=user_id, status="completed", limit=limit):
         vid = row.get("video_id")
         if not vid:
             continue
@@ -668,28 +722,33 @@ def _fetch_seed_radio_and_related(seed_video_id: str) -> tuple[list[dict[str, An
     return radio_tracks, rel_sections
 
 
-def _build_google_oauth_home(moods: list[MoodChip], downloaded_ids: set[str]) -> HomeFeedResponse:
+def _build_google_oauth_home(
+    moods: list[MoodChip],
+    downloaded_ids: set[str],
+    user: dict[str, Any],
+) -> HomeFeedResponse:
     """Build personalized YouTube Music Beranda seeded from user's LM Liked Music & personal playlists."""
+    user_id = str(user["id"])
     lm_tracks: list[TrackItem] = []
     try:
-        lm_tracks = google_youtube_api.get_liked_songs(limit=30).tracks
+        lm_tracks = get_liked_songs(limit=30, user=user).tracks
     except Exception:
         lm_tracks = []
 
     playlist_tracks: list[TrackItem] = []
     try:
-        my_pls = google_youtube_api.get_my_playlists(limit=8)
+        my_pls = get_library_playlists(limit=8, user=user)
         non_empty = [p for p in my_pls if (p.track_count or 0) > 0 and p.playlist_id != "LM"][:2]
         for pl in non_empty:
             try:
-                detail = get_playlist_detail(pl.playlist_id, limit=15)
+                detail = get_playlist_detail(pl.playlist_id, limit=15, user=user)
                 playlist_tracks.extend(detail.tracks)
             except Exception:
                 continue
     except Exception:
         pass
 
-    dl_tracks = _downloaded_tracks_list(limit=12)
+    dl_tracks = _downloaded_tracks_list(limit=12, user_id=user_id)
 
     # 1. Dengarkan lagi: user's LM Liked Music + playlist tracks + recent downloads
     listen_again: list[TrackItem] = []
@@ -854,57 +913,32 @@ def _build_google_oauth_home(moods: list[MoodChip], downloaded_ids: set[str]) ->
     )
 
 
-def get_home_feed(force_refresh: bool = False) -> HomeFeedResponse:
-    """Build YouTube Music-style Home feed (1:1 cookies feed, Google OAuth taste engine, or guest)."""
-    downloaded_ids = get_completed_video_ids()
-    ytm, is_auth = get_ytmusic()
-    source_key = (
-        "ytm_cookies"
-        if is_auth
-        else "google_oauth"
-        if auth_service.is_google_oauth_connected()
-        else "guest"
-    )
+def get_home_feed(
+    force_refresh: bool = False,
+    user: dict[str, Any] | None = None,
+) -> HomeFeedResponse:
+    """Build YouTube Music-style Home feed per user (Google OAuth / Email user / Guest)."""
+    user_id = str(user["id"]) if user else None
+    downloaded_ids = get_completed_video_ids(user_id=user_id)
+    has_google = bool(user and (user.get("google_access_token") or user.get("google_refresh_token")))
+    cache_key = f"user:{user_id}" if user_id else "guest"
 
     now = time.monotonic()
-    if (
-        not force_refresh
-        and _HOME_CACHE["response"] is not None
-        and _HOME_CACHE["key"] == source_key
-        and (now - _HOME_CACHE["ts"]) < _CACHE_TTL_SEC
-    ):
-        return _refresh_downloaded_flags(_HOME_CACHE["response"], downloaded_ids)
+    cached = _HOME_CACHE.get(cache_key)
+    if not force_refresh and cached is not None and (now - cached[0]) < _CACHE_TTL_SEC:
+        return _refresh_downloaded_flags(cached[1], downloaded_ids)
 
     moods = _get_mood_chips()
 
-    if is_auth:
-        try:
-            raw_home = ytm.get_home(limit=10)
-        except Exception:
-            raw_home = []
-        dl_initial = _downloaded_tracks_list(limit=6)
-        listen_again, quick_picks, forgotten, shelves = _parse_home_sections_into_feed(
-            raw_home if isinstance(raw_home, list) else [],
-            downloaded_ids=downloaded_ids,
-            initial_listen=dl_initial,
-        )
-        resp = HomeFeedResponse(
-            personalized_source="ytm_cookies",
-            moods=moods,
-            listen_again=listen_again[:14],
-            quick_picks=quick_picks[:24],
-            forgotten_favorites=forgotten[:14],
-            shelves=shelves[:8],
-        )
-    elif source_key == "google_oauth":
-        resp = _build_google_oauth_home(moods, downloaded_ids)
+    if user is not None and (has_google or db.list_liked_tracks(user_id or "", limit=1) or downloaded_ids):
+        resp = _build_google_oauth_home(moods, downloaded_ids, user=user)
     else:
         pub_ytm = _get_public_ytm()
         try:
             raw_home = pub_ytm.get_home(limit=6)
         except Exception:
             raw_home = []
-        dl_initial = _downloaded_tracks_list(limit=8)
+        dl_initial = _downloaded_tracks_list(limit=8, user_id=user_id)
         listen_again, quick_picks, forgotten, shelves = _parse_home_sections_into_feed(
             raw_home if isinstance(raw_home, list) else [],
             downloaded_ids=downloaded_ids,
@@ -925,9 +959,7 @@ def get_home_feed(force_refresh: bool = False) -> HomeFeedResponse:
             shelves=shelves[:6],
         )
 
-    _HOME_CACHE["ts"] = now
-    _HOME_CACHE["key"] = source_key
-    _HOME_CACHE["response"] = resp
+    _HOME_CACHE[cache_key] = (now, resp)
     return resp
 
 
@@ -964,10 +996,11 @@ def get_track_radio(
     limit: int = 20,
     mood: str | None = None,
     exclude_ids: set[str] | None = None,
+    user_id: str | None = None,
 ) -> list[TrackItem]:
     """Fetch related / Up-Next Radio tracks from YouTube Music watch playlist."""
     ytm = _get_public_ytm()
-    downloaded_ids = get_completed_video_ids()
+    downloaded_ids = get_completed_video_ids(user_id=user_id)
     seen: set[str] = {video_id}
     if exclude_ids:
         seen.update(item.strip() for item in exclude_ids if item and item.strip())

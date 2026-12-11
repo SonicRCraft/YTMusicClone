@@ -11,7 +11,6 @@ import {
   Settings,
   Smartphone,
   UserCheck,
-  UserX,
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
 
@@ -128,7 +127,7 @@ export const Sidebar: React.FC = () => {
                 </div>
                 <div className="text-[11px] text-emerald-400 flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                  {authStatus.auth_method === "google_oauth" ? "Google OAuth" : "Terhubung"}
+                  {authStatus.auth_method === "google" ? "Akun Google" : "Akun Email"}
                 </div>
               </div>
             </div>
@@ -143,24 +142,15 @@ export const Sidebar: React.FC = () => {
         ) : (
           <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3 space-y-2.5">
             <div className="flex items-center gap-2 text-xs text-zinc-300">
-              {authStatus?.expired ? (
-                <>
-                  <UserX className="w-4 h-4 text-amber-400 shrink-0" />
-                  <span className="text-amber-300 font-medium">Sesi Akun Kadaluarsa</span>
-                </>
-              ) : (
-                <>
-                  <LogIn className="w-4 h-4 text-zinc-400 shrink-0" />
-                  <span>Mode Guest (Tanpa Library)</span>
-                </>
-              )}
+              <LogIn className="w-4 h-4 text-zinc-400 shrink-0" />
+              <span>Mode Guest (Belum Login)</span>
             </div>
             <button
               type="button"
               onClick={() => setAuthModalOpen(true)}
               className="w-full text-xs font-semibold py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white transition-colors"
             >
-              {authStatus?.expired ? "Reconnect Akun" : "Hubungkan Akun YTM"}
+              Masuk / Daftar Akun
             </button>
           </div>
         )}

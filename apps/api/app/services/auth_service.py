@@ -1,508 +1,259 @@
 from __future__ import annotations
 
-import json
+import hashlib
+import hmac
 import os
+import secrets
 import time
-from pathlib import Path
+from typing import Any
+from urllib.parse import urlencode
 
-from ytmusicapi import OAuthCredentials, YTMusic
+import httpx
+from fastapi import Depends, HTTPException, Request
 
-from app.core.config import AUTH_DIR, ensure_directories
-from app.models.schemas import (
-    AuthStatus,
-    GoogleOAuthConfigStatus,
-    GoogleOAuthPollResponse,
-    GoogleOAuthStartResponse,
-)
+from app.core import database as db
+from app.models.schemas import AuthStatus
 
-BROWSER_JSON_PATH = AUTH_DIR / "browser.json"
-COOKIES_TXT_PATH = AUTH_DIR / "cookies.txt"
-OAUTH_CLIENT_PATH = AUTH_DIR / "oauth_client.json"
-OAUTH_JSON_PATH = AUTH_DIR / "oauth.json"
+SESSION_COOKIE_NAME = "ytm_session"
+OAUTH_STATE_COOKIE_NAME = "ytm_oauth_state"
 
-DEFAULT_USER_AGENT = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-    "AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/131.0.0.0 Safari/537.36"
-)
-
-REQUIRED_AUTH_COOKIE_KEYS = {"SAPISID", "__Secure-3PAPISID", "__Secure-1PAPISID"}
+GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
+GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
+GOOGLE_USERINFO_URL = "https://oauth2.googleapis.com/oauth2/v3/userinfo"
+GOOGLE_SCOPES = "openid email profile https://www.googleapis.com/auth/youtube.readonly"
 
 
-def load_google_client_credentials() -> tuple[str, str] | None:
-    """Load Google OAuth Client ID and Secret from local auth file or environment."""
-    if OAUTH_CLIENT_PATH.exists():
-        try:
-            data = json.loads(OAUTH_CLIENT_PATH.read_text(encoding="utf-8"))
-            cid = str(data.get("client_id") or "").strip()
-            csec = str(data.get("client_secret") or "").strip()
-            if cid and csec:
-                return cid, csec
-        except Exception:
-            pass
+def hash_password(password: str) -> str:
+    salt = secrets.token_hex(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 120_000).hex()
+    return f"pbkdf2_sha256${salt}${digest}"
 
-    env_cid = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
-    env_csec = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
-    if env_cid and env_csec:
-        return env_cid, env_csec
+
+def verify_password(password: str, stored_hash: str | None) -> bool:
+    if not stored_hash or "$" not in stored_hash:
+        return False
+    parts = stored_hash.split("$", 2)
+    if len(parts) != 3 or parts[0] != "pbkdf2_sha256":
+        return False
+    _, salt, expected = parts
+    candidate = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 120_000).hex()
+    return hmac.compare_digest(candidate, expected)
+
+
+def get_google_web_oauth_config() -> tuple[str, str] | None:
+    cid = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+    csec = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
+    if cid and csec:
+        return cid, csec
     return None
 
 
-def save_google_client_credentials(client_id: str, client_secret: str) -> None:
-    cid = client_id.strip()
-    csec = client_secret.strip()
-    if not cid or not csec:
-        raise ValueError("Google Client ID dan Client Secret wajib diisi.")
-    ensure_directories()
-    OAUTH_CLIENT_PATH.write_text(
-        json.dumps({"client_id": cid, "client_secret": csec}, indent=2),
-        encoding="utf-8",
-    )
+def resolve_google_redirect_uri(request: Request) -> str:
+    explicit = os.environ.get("GOOGLE_REDIRECT_URI", "").strip()
+    if explicit:
+        return explicit
+    proto = request.headers.get("x-forwarded-proto") or request.url.scheme or "http"
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc
+    return f"{proto}://{host}/api/auth/google/callback"
 
 
-def get_google_oauth_config_status() -> GoogleOAuthConfigStatus:
-    creds = load_google_client_credentials()
-    if not creds:
-        return GoogleOAuthConfigStatus(configured=False)
-    cid, _ = creds
-    preview = f"{cid[:16]}...{cid[-16:]}" if len(cid) > 36 else cid
-    return GoogleOAuthConfigStatus(configured=True, client_id_preview=preview)
+def is_https_request(request: Request) -> bool:
+    proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "http").lower()
+    return proto == "https"
 
 
-def start_google_oauth(
-    client_id: str | None = None,
-    client_secret: str | None = None,
-) -> GoogleOAuthStartResponse:
-    if client_id is not None or client_secret is not None:
-        save_google_client_credentials(client_id or "", client_secret or "")
-
-    creds = load_google_client_credentials()
-    if not creds:
+def build_google_authorize_url(redirect_uri: str, state: str) -> str:
+    cfg = get_google_web_oauth_config()
+    if not cfg:
         raise ValueError(
-            "Google Client ID & Client Secret belum dikonfigurasi. "
-            "Masukkan kredensial OAuth (TVs and Limited Input devices) terlebih dahulu."
+            "Google Web OAuth belum dikonfigurasi di server (.env: GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET)."
         )
-
-    cid, csec = creds
-    oauth = OAuthCredentials(client_id=cid, client_secret=csec)
-    code = oauth.get_code()
-    if "device_code" not in code or "user_code" not in code:
-        detail = code.get("error_description") or code.get("error") or str(code)
-        raise ValueError(f"Gagal memulai Google OAuth: {detail}")
-
-    verification_url = str(code.get("verification_url") or "https://www.google.com/device")
-    user_code = str(code["user_code"])
-    return GoogleOAuthStartResponse(
-        device_code=str(code["device_code"]),
-        user_code=user_code,
-        verification_url=verification_url,
-        verification_url_complete=f"{verification_url}?user_code={user_code}",
-        expires_in=int(code.get("expires_in", 1800)),
-        interval=int(code.get("interval", 5)),
-    )
-
-
-def poll_google_oauth(device_code: str) -> GoogleOAuthPollResponse:
-    creds = load_google_client_credentials()
-    if not creds:
-        return GoogleOAuthPollResponse(
-            status="failed",
-            error="Konfigurasi Google Client ID/Secret tidak ditemukan.",
-        )
-
-    cid, csec = creds
-    oauth = OAuthCredentials(client_id=cid, client_secret=csec)
-    try:
-        raw = oauth.token_from_code(device_code)
-    except Exception as exc:
-        return GoogleOAuthPollResponse(status="failed", error=str(exc))
-
-    if isinstance(raw, dict) and raw.get("error"):
-        err = str(raw["error"])
-        if err in {"authorization_pending", "slow_down"}:
-            return GoogleOAuthPollResponse(status="pending")
-        desc = raw.get("error_description") or err
-        return GoogleOAuthPollResponse(status="failed", error=f"Otorisasi Google gagal: {desc}")
-
-    if not isinstance(raw, dict) or "access_token" not in raw:
-        return GoogleOAuthPollResponse(
-            status="failed",
-            error="Respons token Google tidak valid.",
-        )
-
-    now = int(time.time())
-    expires_in = int(raw.get("expires_in", 3600))
-    refresh_expires_in = int(raw.get("refresh_token_expires_in", expires_in))
-    token_payload = {
-        "scope": raw.get("scope", "https://www.googleapis.com/auth/youtube"),
-        "token_type": raw.get("token_type", "Bearer"),
-        "access_token": raw["access_token"],
-        "refresh_token": raw.get("refresh_token", ""),
-        "expires_at": now + expires_in,
-        "expires_in": refresh_expires_in,
+    cid, _ = cfg
+    params = {
+        "client_id": cid,
+        "redirect_uri": redirect_uri,
+        "response_type": "code",
+        "scope": GOOGLE_SCOPES,
+        "access_type": "offline",
+        "prompt": "select_account consent",
+        "state": state,
+        "include_granted_scopes": "true",
     }
-    ensure_directories()
-    OAUTH_JSON_PATH.write_text(json.dumps(token_payload, indent=2), encoding="utf-8")
+    return f"{GOOGLE_AUTH_URL}?{urlencode(params)}"
 
-    from app.services import ytmusic_service
 
-    ytmusic_service.invalidate_home_cache()
-    status = verify_account()
-    if not status.connected:
-        return GoogleOAuthPollResponse(
-            status="failed",
-            error=status.error or "Token tersimpan namun verifikasi akun YouTube Music gagal.",
+def exchange_google_code(code: str, redirect_uri: str) -> tuple[dict[str, Any], str]:
+    cfg = get_google_web_oauth_config()
+    if not cfg:
+        raise ValueError("Google Web OAuth belum dikonfigurasi di server.")
+    cid, csec = cfg
+
+    with httpx.Client(timeout=20.0) as client:
+        tok_res = client.post(
+            GOOGLE_TOKEN_URL,
+            data={
+                "code": code,
+                "client_id": cid,
+                "client_secret": csec,
+                "redirect_uri": redirect_uri,
+                "grant_type": "authorization_code",
+            },
         )
-    return GoogleOAuthPollResponse(status="authorized", auth=status)
+        tok_data = tok_res.json()
+        if tok_res.status_code >= 400 or "access_token" not in tok_data:
+            detail = tok_data.get("error_description") or tok_data.get("error") or tok_res.text
+            raise RuntimeError(f"Gagal menukar kode OAuth Google: {detail}")
 
+        access_token = str(tok_data["access_token"])
+        refresh_token = tok_data.get("refresh_token")
+        expires_in = float(tok_data.get("expires_in", 3600))
+        expires_at = time.time() + expires_in
 
-def _build_browser_headers(cookie_header: str, extra_headers: dict[str, str] | None = None) -> dict[str, str]:
-    headers = {
-        "Accept": "*/*",
-        "Accept-Language": "en-US,en;q=0.9,id;q=0.8",
-        "Content-Type": "application/json",
-        "Cookie": cookie_header,
-        "Origin": "https://music.youtube.com",
-        "Referer": "https://music.youtube.com/",
-        "User-Agent": DEFAULT_USER_AGENT,
-        "X-Goog-AuthUser": "0",
-        "X-Origin": "https://music.youtube.com",
-    }
-    if extra_headers:
-        for k, v in extra_headers.items():
-            if not k or not v:
-                continue
-            lk = k.lower()
-            if lk == "user-agent":
-                headers["User-Agent"] = v
-            elif lk == "x-goog-authuser":
-                headers["X-Goog-AuthUser"] = v
-            elif lk == "x-goog-visitor-id":
-                headers["X-Goog-Visitor-Id"] = v
-            elif lk == "accept-language":
-                headers["Accept-Language"] = v
-    return headers
-
-
-def _cookies_dict_to_netscape(cookies: list[tuple[str, str, str, str, bool, int]]) -> str:
-    """Serialize cookies as Netscape cookies.txt."""
-    lines = [
-        "# Netscape HTTP Cookie File",
-        "# Generated by YTMusic Web Downloader",
-        "",
-    ]
-    for domain, path, name, value, secure, expires in cookies:
-        include_sub = "TRUE" if domain.startswith(".") else "FALSE"
-        sec_str = "TRUE" if secure else "FALSE"
-        lines.append(f"{domain}\t{include_sub}\t{path}\t{sec_str}\t{expires}\t{name}\t{value}")
-    return "\n".join(lines) + "\n"
-
-
-def _validate_cookie_pairs(pairs: dict[str, str]) -> None:
-    if not pairs:
-        raise ValueError("Tidak ada cookie yang ditemukan. Pastikan Anda menyalin dari music.youtube.com.")
-    if not (set(pairs.keys()) & REQUIRED_AUTH_COOKIE_KEYS):
-        raise ValueError(
-            "Cookie autentikasi YouTube (SAPISID / __Secure-3PAPISID) tidak ditemukan. "
-            "Pastikan Anda sudah login di music.youtube.com sebelum mengekspor."
+        info_res = client.get(
+            GOOGLE_USERINFO_URL,
+            headers={"Authorization": f"Bearer {access_token}"},
         )
+        if info_res.status_code >= 400:
+            raise RuntimeError(f"Gagal mengambil profil Google: HTTP {info_res.status_code}")
+        profile = info_res.json()
+
+    google_sub = str(profile.get("sub") or "").strip()
+    email = str(profile.get("email") or "").strip().lower()
+    name = str(profile.get("name") or email.split("@")[0] or "Google User").strip()
+    avatar_url = profile.get("picture")
+    if not google_sub or not email:
+        raise RuntimeError("Profil Google tidak menyertakan email atau sub.")
+
+    user = db.upsert_google_user(
+        google_sub=google_sub,
+        email=email,
+        name=name,
+        avatar_url=avatar_url,
+        access_token=access_token,
+        refresh_token=str(refresh_token) if refresh_token else None,
+        expires_at=expires_at,
+    )
+    session_token = db.create_session(user["id"])
+    return user, session_token
 
 
-def parse_netscape_cookies(content: str) -> tuple[dict[str, str], str]:
-    """Parse Netscape cookies.txt content into browser.json headers and normalized cookies.txt."""
-    yt_cookies: list[tuple[str, str, str, str, bool, int]] = []
-    cookie_pairs: dict[str, str] = {}
+def get_valid_user_google_access_token(user: dict[str, Any] | None) -> str | None:
+    if not user:
+        return None
+    access_token = user.get("google_access_token")
+    refresh_token = user.get("google_refresh_token")
+    expires_at = float(user.get("google_token_expires_at") or 0)
 
-    for raw_line in content.splitlines():
-        line = raw_line.strip()
-        if not line:
-            continue
-        if line.startswith("#") and not line.startswith("#HttpOnly_"):
-            continue
-        if line.startswith("#HttpOnly_"):
-            line = line[len("#HttpOnly_") :]
+    if access_token and expires_at > time.time() + 90:
+        return str(access_token)
 
-        parts = line.split("\t")
-        if len(parts) < 7:
-            continue
+    cfg = get_google_web_oauth_config()
+    if not cfg or not refresh_token:
+        return str(access_token) if access_token else None
 
-        domain, _flag, path, secure_str, expires_str, name, value = parts[:7]
-        domain_lower = domain.lower()
-        if "youtube.com" not in domain_lower and "google.com" not in domain_lower:
-            continue
-
-        try:
-            expires = int(expires_str)
-        except ValueError:
-            expires = int(time.time()) + 86400 * 180
-
-        secure = secure_str.upper() == "TRUE"
-        yt_cookies.append((domain, path or "/", name, value, secure, expires))
-        if "youtube.com" in domain_lower:
-            cookie_pairs[name] = value
-
-    _validate_cookie_pairs(cookie_pairs)
-    cookie_header = "; ".join(f"{k}={v}" for k, v in cookie_pairs.items())
-    headers = _build_browser_headers(cookie_header)
-    normalized_txt = _cookies_dict_to_netscape(yt_cookies)
-    return headers, normalized_txt
-
-
-def parse_raw_headers(raw_text: str) -> tuple[dict[str, str], str]:
-    """Parse raw HTTP headers (or Chrome DevTools header dump) into browser.json + Netscape cookies.txt."""
-    lines = [line.strip() for line in raw_text.splitlines() if line.strip()]
-    parsed_headers: dict[str, str] = {}
-
-    i = 0
-    while i < len(lines):
-        line = lines[i]
-        if line.startswith(":"):
-            if ":" not in line[1:] and i + 1 < len(lines):
-                i += 2
-                continue
-            i += 1
-            continue
-
-        if ":" in line:
-            key, val = line.split(":", 1)
-            key = key.strip()
-            val = val.strip()
-            if val:
-                parsed_headers[key] = val
-                i += 1
-                continue
-            elif i + 1 < len(lines):
-                parsed_headers[key] = lines[i + 1].strip()
-                i += 2
-                continue
-        elif i + 1 < len(lines) and "=" in lines[i + 1] and line.lower() == "cookie":
-            parsed_headers["Cookie"] = lines[i + 1].strip()
-            i += 2
-            continue
-        i += 1
-
-    cookie_header = ""
-    for k, v in parsed_headers.items():
-        if k.lower() == "cookie":
-            cookie_header = v
-            break
-
-    if not cookie_header and ("SAPISID=" in raw_text or "__Secure-3PAPISID=" in raw_text):
-        cookie_header = raw_text.strip()
-        if cookie_header.lower().startswith("cookie:"):
-            cookie_header = cookie_header.split(":", 1)[1].strip()
-
-    cookie_pairs: dict[str, str] = {}
-    for segment in cookie_header.split(";"):
-        segment = segment.strip()
-        if "=" in segment:
-            name, value = segment.split("=", 1)
-            cookie_pairs[name.strip()] = value.strip()
-
-    _validate_cookie_pairs(cookie_pairs)
-    normalized_cookie_header = "; ".join(f"{k}={v}" for k, v in cookie_pairs.items())
-    headers = _build_browser_headers(normalized_cookie_header, parsed_headers)
-
-    expires = int(time.time()) + 86400 * 180
-    netscape_entries = [
-        (".youtube.com", "/", k, v, k.startswith("__Secure-"), expires)
-        for k, v in cookie_pairs.items()
-    ]
-    cookies_txt = _cookies_dict_to_netscape(netscape_entries)
-    return headers, cookies_txt
-
-
-def save_auth_files(headers: dict[str, str], cookies_txt: str) -> None:
-    ensure_directories()
-    BROWSER_JSON_PATH.write_text(json.dumps(headers, indent=2), encoding="utf-8")
-    COOKIES_TXT_PATH.write_text(cookies_txt, encoding="utf-8")
-
-
-def connect_with_cookies(cookies_txt_content: str) -> AuthStatus:
-    from app.services import ytmusic_service
-
-    headers, normalized_txt = parse_netscape_cookies(cookies_txt_content)
-    save_auth_files(headers, normalized_txt)
-    ytmusic_service.invalidate_home_cache()
-    status = verify_account()
-    if not status.connected:
-        disconnect()
-        raise ValueError(status.error or "Cookies tidak valid atau sesi sudah kadaluarsa.")
-    return status
-
-
-def connect_with_headers(raw_headers: str) -> AuthStatus:
-    from app.services import ytmusic_service
-
-    headers, cookies_txt = parse_raw_headers(raw_headers)
-    save_auth_files(headers, cookies_txt)
-    ytmusic_service.invalidate_home_cache()
-    status = verify_account()
-    if not status.connected:
-        disconnect()
-        raise ValueError(status.error or "Headers tidak valid atau sesi sudah kadaluarsa.")
-    return status
-
-
-def import_from_browser(browser: str) -> AuthStatus:
-    """Import YouTube Music cookies from a local desktop browser using yt-dlp."""
+    cid, csec = cfg
     try:
-        from yt_dlp.cookies import extract_cookies_from_browser
-
-        jar = extract_cookies_from_browser(browser)
-    except Exception as exc:
-        raise ValueError(
-            f"Gagal membaca cookies dari {browser}: {exc}. "
-            "Pada Windows, browser seperti Chrome/Edge sering mengunci database cookie saat sedang dibuka. "
-            "Gunakan Login dengan Google atau upload cookies.txt sebagai alternatif yang lebih stabil."
-        ) from exc
-
-    yt_cookies: list[tuple[str, str, str, str, bool, int]] = []
-    cookie_pairs: dict[str, str] = {}
-    default_exp = int(time.time()) + 86400 * 180
-
-    for c in jar:
-        domain = (c.domain or "").lower()
-        if "youtube.com" not in domain and "google.com" not in domain:
-            continue
-        expires = int(c.expires) if c.expires else default_exp
-        yt_cookies.append((c.domain, c.path or "/", c.name, c.value or "", bool(c.secure), expires))
-        if "youtube.com" in domain:
-            cookie_pairs[c.name] = c.value or ""
-
-    _validate_cookie_pairs(cookie_pairs)
-    cookie_header = "; ".join(f"{k}={v}" for k, v in cookie_pairs.items())
-    headers = _build_browser_headers(cookie_header)
-    cookies_txt = _cookies_dict_to_netscape(yt_cookies)
-    save_auth_files(headers, cookies_txt)
-
-    from app.services import ytmusic_service
-
-    ytmusic_service.invalidate_home_cache()
-    status = verify_account()
-    if not status.connected:
-        disconnect()
-        raise ValueError(status.error or "Sesi browser yang diimpor tidak valid atau sudah kadaluarsa.")
-    return status
-
-
-def disconnect(clear_google_client: bool = False) -> None:
-    targets = [OAUTH_JSON_PATH, BROWSER_JSON_PATH, COOKIES_TXT_PATH]
-    if clear_google_client:
-        targets.append(OAUTH_CLIENT_PATH)
-    for path in targets:
-        if path.exists():
-            path.unlink()
-    try:
-        from app.services import ytmusic_service
-
-        ytmusic_service.invalidate_home_cache()
+        with httpx.Client(timeout=15.0) as client:
+            res = client.post(
+                GOOGLE_TOKEN_URL,
+                data={
+                    "client_id": cid,
+                    "client_secret": csec,
+                    "refresh_token": refresh_token,
+                    "grant_type": "refresh_token",
+                },
+            )
+            data = res.json()
+        if res.status_code == 200 and "access_token" in data:
+            new_access = str(data["access_token"])
+            new_exp = time.time() + float(data.get("expires_in", 3600))
+            db.update_user_google_tokens(
+                user["id"],
+                access_token=new_access,
+                expires_at=new_exp,
+                refresh_token=data.get("refresh_token"),
+            )
+            return new_access
     except Exception:
         pass
+    return str(access_token) if access_token else None
 
 
-def has_auth_files() -> bool:
-    return OAUTH_JSON_PATH.exists() or BROWSER_JSON_PATH.exists()
+def extract_session_token(request: Request) -> str | None:
+    auth_header = request.headers.get("authorization", "")
+    if auth_header.lower().startswith("bearer "):
+        token = auth_header[7:].strip()
+        if token:
+            return token
+    cookie_token = request.cookies.get(SESSION_COOKIE_NAME)
+    if cookie_token:
+        return cookie_token.strip()
+    return None
 
 
-def is_google_oauth_connected() -> bool:
-    return OAUTH_JSON_PATH.exists() and load_google_client_credentials() is not None
+def get_current_user(request: Request) -> dict[str, Any] | None:
+    token = extract_session_token(request)
+    if not token:
+        return None
+    return db.get_session_with_user(token)
 
 
-def get_cookies_file_path() -> Path | None:
-    return COOKIES_TXT_PATH if COOKIES_TXT_PATH.exists() else None
+def require_current_user(user: dict[str, Any] | None = Depends(get_current_user)) -> dict[str, Any]:
+    if not user:
+        raise HTTPException(
+            status_code=401,
+            detail="Silakan login terlebih dahulu untuk mengakses koleksi, playlist, dan unduhan Anda.",
+        )
+    return user
 
 
-def get_ytmusic() -> tuple[YTMusic, bool]:
-    """Return YTMusic client.
+def user_to_auth_status(
+    user: dict[str, Any] | None,
+    *,
+    request: Request | None = None,
+) -> AuthStatus:
+    google_enabled = get_google_web_oauth_config() is not None
+    redirect_uri = resolve_google_redirect_uri(request) if request is not None else os.environ.get("GOOGLE_REDIRECT_URI") or None
 
-    Browser cookies authenticate YTMusic directly. When using Google OAuth,
-    catalog/search uses anonymous YTMusic() while personal library/account uses
-    official YouTube Data API v3 (avoiding WEB_REMIX HTTP 400 on custom OAuth tokens).
-    """
-    if BROWSER_JSON_PATH.exists():
-        return YTMusic(str(BROWSER_JSON_PATH)), True
-    return YTMusic(), False
-
-
-def verify_account() -> AuthStatus:
-    """Validate current auth credentials against YouTube Data API v3 or YouTube Music."""
-    google_configured = load_google_client_credentials() is not None
-    has_oauth = is_google_oauth_connected()
-    has_browser = BROWSER_JSON_PATH.exists()
-
-    if not has_oauth and not has_browser:
+    if not user:
         return AuthStatus(
             connected=False,
             mode="guest",
             auth_method="guest",
-            has_cookies_file=COOKIES_TXT_PATH.exists(),
-            google_client_configured=google_configured,
+            google_oauth_enabled=google_enabled,
+            google_redirect_uri=redirect_uri,
         )
 
-    if has_oauth:
-        try:
-            from app.services import google_youtube_api
+    method: str = "google" if user.get("google_sub") else "email"
+    return AuthStatus(
+        connected=True,
+        mode="account",
+        auth_method=method,  # type: ignore[arg-type]
+        user_id=str(user["id"]),
+        account_name=str(user.get("name") or user.get("email") or "User"),
+        account_email=str(user.get("email") or ""),
+        avatar_url=user.get("avatar_url"),
+        google_oauth_enabled=google_enabled,
+        google_redirect_uri=redirect_uri,
+    )
 
-            info = google_youtube_api.get_account_info()
-            return AuthStatus(
-                connected=True,
-                mode="account",
-                auth_method="google_oauth",
-                expired=False,
-                account_name=info.get("account_name") or "Google Account",
-                account_handle=info.get("account_handle"),
-                avatar_url=info.get("avatar_url"),
-                has_cookies_file=COOKIES_TXT_PATH.exists(),
-                google_client_configured=google_configured,
-            )
-        except Exception as exc:
-            if not has_browser:
-                return AuthStatus(
-                    connected=False,
-                    mode="guest",
-                    auth_method="guest",
-                    expired=True,
-                    has_cookies_file=COOKIES_TXT_PATH.exists(),
-                    google_client_configured=google_configured,
-                    error=f"Sesi Google tidak valid atau kadaluarsa: {exc}",
-                )
 
-    try:
-        ytm = YTMusic(str(BROWSER_JSON_PATH))
-        account_name: str | None = None
-        account_handle: str | None = None
-        avatar_url: str | None = None
+def register_email_user(*, name: str, email: str, password: str) -> tuple[dict[str, Any], str]:
+    clean_email = email.strip().lower()
+    if "@" not in clean_email or "." not in clean_email.split("@")[-1]:
+        raise ValueError("Format email tidak valid.")
+    if db.get_user_by_email(clean_email):
+        raise ValueError("Email sudah terdaftar. Silakan masuk (Login).")
+    pw_hash = hash_password(password)
+    user = db.create_user(email=clean_email, name=name, password_hash=pw_hash)
+    token = db.create_session(user["id"])
+    return user, token
 
-        try:
-            info = ytm.get_account_info()
-            if isinstance(info, dict):
-                account_name = info.get("accountName")
-                account_handle = info.get("channelHandle")
-                thumbs = info.get("accountPhotoUrl")
-                if isinstance(thumbs, str):
-                    avatar_url = thumbs
-        except Exception:
-            ytm.get_library_playlists(limit=1)
 
-        return AuthStatus(
-            connected=True,
-            mode="account",
-            auth_method="cookies",
-            expired=False,
-            account_name=account_name or "YouTube Music Account",
-            account_handle=account_handle,
-            avatar_url=avatar_url,
-            has_cookies_file=COOKIES_TXT_PATH.exists(),
-            google_client_configured=google_configured,
-        )
-    except Exception as exc:
-        return AuthStatus(
-            connected=False,
-            mode="guest",
-            auth_method="guest",
-            expired=True,
-            has_cookies_file=COOKIES_TXT_PATH.exists(),
-            google_client_configured=google_configured,
-            error=f"Sesi akun tidak valid atau kadaluarsa: {exc}",
-        )
+def login_email_user(*, email: str, password: str) -> tuple[dict[str, Any], str]:
+    clean_email = email.strip().lower()
+    user = db.get_user_by_email(clean_email)
+    if not user or not verify_password(password, user.get("password_hash")):
+        raise ValueError("Email atau password salah.")
+    token = db.create_session(user["id"])
+    return user, token

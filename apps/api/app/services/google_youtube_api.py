@@ -1,12 +1,9 @@
 from __future__ import annotations
 
-import json
 import re
-import time
 from typing import Any
 
 import httpx
-from ytmusicapi import OAuthCredentials
 
 from app.core.database import get_completed_video_ids
 from app.models.schemas import PlaylistDetail, PlaylistSummary, TrackItem
@@ -48,49 +45,22 @@ def _pick_best_thumbnail(thumbnails: dict[str, Any] | None) -> str | None:
     return None
 
 
-def get_valid_access_token(force_refresh: bool = False) -> str:
-    """Read Google OAuth token from data/auth/oauth.json and refresh automatically if expiring."""
+def get_valid_access_token(user: dict[str, Any] | None = None) -> str:
+    """Resolve and refresh per-user Google OAuth access token."""
     from app.services import auth_service
 
-    if not auth_service.OAUTH_JSON_PATH.exists():
-        raise PermissionError("Token Google OAuth tidak ditemukan. Silakan login ulang.")
-
-    token_data = json.loads(auth_service.OAUTH_JSON_PATH.read_text(encoding="utf-8"))
-    access_token = str(token_data.get("access_token") or "")
-    refresh_token = str(token_data.get("refresh_token") or "")
-    expires_at = int(token_data.get("expires_at") or 0)
-
-    if force_refresh or not access_token or time.time() >= (expires_at - 60):
-        creds = auth_service.load_google_client_credentials()
-        if not creds or not refresh_token:
-            if access_token and not force_refresh:
-                return access_token
-            raise PermissionError("Refresh token Google OAuth tidak tersedia. Silakan login ulang.")
-
-        cid, csec = creds
-        fresh = OAuthCredentials(client_id=cid, client_secret=csec).refresh_token(refresh_token)
-        if not isinstance(fresh, dict) or "access_token" not in fresh:
-            raise PermissionError(f"Gagal memperbarui token Google: {fresh}")
-
-        token_data["access_token"] = fresh["access_token"]
-        token_data["expires_at"] = int(time.time()) + int(fresh.get("expires_in", 3600))
-        if fresh.get("refresh_token"):
-            token_data["refresh_token"] = fresh["refresh_token"]
-        auth_service.OAUTH_JSON_PATH.write_text(json.dumps(token_data, indent=2), encoding="utf-8")
-        access_token = str(token_data["access_token"])
-
-    return access_token
+    token = auth_service.get_valid_user_google_access_token(user)
+    if not token:
+        raise PermissionError("Akun Anda belum terhubung dengan Google OAuth.")
+    return token
 
 
-def _yt_v3_get(endpoint: str, params: dict[str, Any]) -> dict[str, Any]:
+def _yt_v3_get(endpoint: str, params: dict[str, Any], user: dict[str, Any] | None = None) -> dict[str, Any]:
     url = f"{YOUTUBE_DATA_API_BASE}/{endpoint.lstrip('/')}"
-    token = get_valid_access_token(force_refresh=False)
+    token = get_valid_access_token(user=user)
 
     with httpx.Client(timeout=15.0) as client:
         resp = client.get(url, params=params, headers={"Authorization": f"Bearer {token}"})
-        if resp.status_code == 401:
-            token = get_valid_access_token(force_refresh=True)
-            resp = client.get(url, params=params, headers={"Authorization": f"Bearer {token}"})
 
     if resp.status_code >= 400:
         try:
@@ -103,8 +73,8 @@ def _yt_v3_get(endpoint: str, params: dict[str, Any]) -> dict[str, Any]:
     return resp.json()
 
 
-def get_account_info() -> dict[str, str | None]:
-    data = _yt_v3_get("channels", {"part": "snippet", "mine": "true"})
+def get_account_info(user: dict[str, Any] | None = None) -> dict[str, str | None]:
+    data = _yt_v3_get("channels", {"part": "snippet", "mine": "true"}, user=user)
     items = data.get("items") or []
     if not items:
         return {
@@ -120,7 +90,7 @@ def get_account_info() -> dict[str, str | None]:
     }
 
 
-def get_my_playlists(limit: int = 100) -> list[PlaylistSummary]:
+def get_my_playlists(limit: int = 100, user: dict[str, Any] | None = None) -> list[PlaylistSummary]:
     playlists: list[PlaylistSummary] = []
     page_token: str | None = None
 
@@ -133,7 +103,7 @@ def get_my_playlists(limit: int = 100) -> list[PlaylistSummary]:
         if page_token:
             params["pageToken"] = page_token
 
-        data = _yt_v3_get("playlists", params)
+        data = _yt_v3_get("playlists", params, user=user)
         for item in data.get("items") or []:
             pid = item.get("id")
             if not pid:
@@ -159,7 +129,7 @@ def get_my_playlists(limit: int = 100) -> list[PlaylistSummary]:
     return playlists
 
 
-def _fetch_video_durations(video_ids: list[str]) -> dict[str, str]:
+def _fetch_video_durations(video_ids: list[str], user: dict[str, Any] | None = None) -> dict[str, str]:
     durations: dict[str, str] = {}
     unique_ids = list(dict.fromkeys(v for v in video_ids if v))
     for i in range(0, len(unique_ids), 50):
@@ -168,6 +138,7 @@ def _fetch_video_durations(video_ids: list[str]) -> dict[str, str]:
             data = _yt_v3_get(
                 "videos",
                 {"part": "contentDetails", "id": ",".join(batch)},
+                user=user,
             )
             for item in data.get("items") or []:
                 vid = item.get("id")
@@ -180,10 +151,15 @@ def _fetch_video_durations(video_ids: list[str]) -> dict[str, str]:
     return durations
 
 
-def get_playlist_detail(playlist_id: str, limit: int = 300) -> PlaylistDetail:
+def get_playlist_detail(
+    playlist_id: str,
+    limit: int = 300,
+    user: dict[str, Any] | None = None,
+) -> PlaylistDetail:
     pl_meta = _yt_v3_get(
         "playlists",
         {"part": "snippet,contentDetails", "id": playlist_id},
+        user=user,
     )
     pl_items = pl_meta.get("items") or []
     pl_snippet = pl_items[0].get("snippet", {}) if pl_items else {}
@@ -200,7 +176,7 @@ def get_playlist_detail(playlist_id: str, limit: int = 300) -> PlaylistDetail:
         if page_token:
             params["pageToken"] = page_token
 
-        data = _yt_v3_get("playlistItems", params)
+        data = _yt_v3_get("playlistItems", params, user=user)
         for item in data.get("items") or []:
             snippet = item.get("snippet") or {}
             res_id = snippet.get("resourceId") or {}
@@ -223,8 +199,8 @@ def get_playlist_detail(playlist_id: str, limit: int = 300) -> PlaylistDetail:
         if not page_token:
             break
 
-    durations = _fetch_video_durations([t["video_id"] for t in raw_tracks])
-    downloaded_ids = get_completed_video_ids()
+    durations = _fetch_video_durations([t["video_id"] for t in raw_tracks], user=user)
+    downloaded_ids = get_completed_video_ids(user_id=user["id"] if user else None)
 
     tracks = [
         TrackItem(
@@ -251,9 +227,9 @@ def get_playlist_detail(playlist_id: str, limit: int = 300) -> PlaylistDetail:
     )
 
 
-def _get_music_rated_fallback(limit: int = 200) -> list[TrackItem]:
+def _get_music_rated_fallback(limit: int = 200, user: dict[str, Any] | None = None) -> list[TrackItem]:
     """Fallback: fetch liked items filtered strictly to YouTube Music categoryId='10'."""
-    downloaded_ids = get_completed_video_ids()
+    downloaded_ids = get_completed_video_ids(user_id=user["id"] if user else None)
     tracks: list[TrackItem] = []
     page_token: str | None = None
 
@@ -266,7 +242,7 @@ def _get_music_rated_fallback(limit: int = 200) -> list[TrackItem]:
         if page_token:
             params["pageToken"] = page_token
 
-        data = _yt_v3_get("videos", params)
+        data = _yt_v3_get("videos", params, user=user)
         for item in data.get("items") or []:
             vid = item.get("id")
             if not vid:
@@ -296,20 +272,20 @@ def _get_music_rated_fallback(limit: int = 200) -> list[TrackItem]:
     return tracks
 
 
-def get_liked_songs(limit: int = 200) -> PlaylistDetail:
+def get_liked_songs(limit: int = 200, user: dict[str, Any] | None = None) -> PlaylistDetail:
     """Fetch user's YouTube Music Liked Music ('LM') playlist via YouTube Data API v3."""
     tracks: list[TrackItem] = []
     thumb: str | None = None
 
     try:
-        lm_detail = get_playlist_detail("LM", limit=limit)
+        lm_detail = get_playlist_detail("LM", limit=limit, user=user)
         tracks = lm_detail.tracks
         thumb = lm_detail.thumbnail_url
     except Exception:
         tracks = []
 
     if not tracks:
-        tracks = _get_music_rated_fallback(limit=limit)
+        tracks = _get_music_rated_fallback(limit=limit, user=user)
         thumb = tracks[0].thumbnail_url if tracks else None
 
     return PlaylistDetail(

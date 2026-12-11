@@ -5,8 +5,6 @@ import yt_dlp
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
-from app.services.auth_service import get_cookies_file_path
-
 router = APIRouter(prefix="/api", tags=["preview"])
 
 
@@ -18,9 +16,6 @@ def _resolve_audio_stream(video_id: str) -> tuple[str, str]:
         "quiet": True,
         "no_warnings": True,
     }
-    cookies = get_cookies_file_path()
-    if cookies and cookies.exists():
-        opts["cookiefile"] = str(cookies)
 
     with yt_dlp.YoutubeDL(opts) as ydl:
         info = ydl.extract_info(url, download=False)

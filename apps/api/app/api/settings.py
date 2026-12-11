@@ -2,14 +2,16 @@ from __future__ import annotations
 
 import socket
 
+from typing import Any
+
 import yt_dlp
 import ytmusicapi
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from app.core.config import ensure_ffmpeg
 from app.core.database import get_settings, update_settings
 from app.models.schemas import NetworkInfo, SettingsModel, SettingsUpdate, SystemHealth
-from app.services import minio_service
+from app.services import auth_service, minio_service
 
 router = APIRouter(prefix="/api", tags=["settings"])
 
@@ -34,14 +36,17 @@ def _detect_lan_ip() -> str:
 
 
 @router.get("/settings", response_model=SettingsModel)
-def read_settings() -> SettingsModel:
-    return SettingsModel(**get_settings())
+def read_settings(user: dict[str, Any] | None = Depends(auth_service.get_current_user)) -> SettingsModel:
+    return SettingsModel(**get_settings(user_id=user["id"] if user else None))
 
 
 @router.put("/settings", response_model=SettingsModel)
-def write_settings(payload: SettingsUpdate) -> SettingsModel:
+def write_settings(
+    payload: SettingsUpdate,
+    user: dict[str, Any] = Depends(auth_service.require_current_user),
+) -> SettingsModel:
     try:
-        updated = update_settings(payload.model_dump(exclude_none=True))
+        updated = update_settings(payload.model_dump(exclude_none=True), user_id=user["id"])
         return SettingsModel(**updated)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
