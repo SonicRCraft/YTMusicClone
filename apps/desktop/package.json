@@ -1,0 +1,36 @@
+{
+  "name": "@ytmusic-downloader/desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PC Desktop App (Electron) untuk YTMusic Downloader",
+  "main": "main.cjs",
+  "scripts": {
+    "dev": "electron .",
+    "build:dir": "electron-builder --win --dir",
+    "build": "electron-builder --win portable"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.ytmusic.downloader",
+    "productName": "YTMusic Downloader",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "assets/**/*"
+    ],
+    "win": {
+      "icon": "assets/icon.png",
+      "signAndEditExecutable": false,
+      "target": [
+        "dir",
+        "portable"
+      ]
+    }
+  }
+}

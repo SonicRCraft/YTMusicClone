@@ -1,0 +1,89 @@
+# ==========================================
+# Dependencies & Virtual Environments
+# ==========================================
+node_modules/
+apps/api/.venv/
+.venv/
+venv/
+
+# ==========================================
+# Python & Test Caches
+# ==========================================
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.tmp_test_data/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ==========================================
+# Web Builds & TypeScript / Vite Caches
+# ==========================================
+apps/web/dist/
+dist/
+*.tsbuildinfo
+.vite/
+
+# ==========================================
+# Desktop App Builds (Electron)
+# ==========================================
+apps/desktop/release/
+apps/desktop/dist/
+*.exe
+*.msi
+*.dmg
+*.AppImage
+*.asar
+
+# ==========================================
+# Mobile App Builds & Generated Capacitor Assets
+# ==========================================
+apps/mobile/android/.gradle/
+apps/mobile/android/build/
+apps/mobile/android/app/build/
+apps/mobile/android/local.properties
+apps/mobile/android/app/src/main/assets/public/
+apps/mobile/ios/App/Pods/
+apps/mobile/ios/App/build/
+apps/mobile/ios/App/DerivedData/
+apps/mobile/ios/App/App/public/
+*.apk
+*.aab
+*.ipa
+*.keystore
+*.jks
+
+# ==========================================
+# Runtime Data, Secrets, Databases & Media
+# ==========================================
+data/
+.env
+.env.*
+!.env.example
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+*.mp3
+*.m4a
+*.opus
+*.flac
+*.wav
+*.webm
+*.mp4
+
+# ==========================================
+# Logs, OS & IDE Files
+# ==========================================
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp

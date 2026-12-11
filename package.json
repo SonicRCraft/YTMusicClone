@@ -1,0 +1,21 @@
+{
+  "name": "ytmusic-web-downloader",
+  "version": "1.0.0",
+  "private": true,
+  "description": "YTMusic Web Downloader Monorepo (FastAPI + React/Vite)",
+  "scripts": {
+    "dev": "powershell -ExecutionPolicy Bypass -File scripts/dev.ps1",
+    "build": "npm --prefix apps/web run build",
+    "start": "powershell -ExecutionPolicy Bypass -File scripts/start.ps1",
+    "start:lan": "powershell -ExecutionPolicy Bypass -File scripts/start.ps1 -Lan",
+    "web:dev": "npm --prefix apps/web run dev",
+    "api:dev": "apps/api/.venv/Scripts/python.exe -m uvicorn app.main:app --app-dir apps/api --reload --host 127.0.0.1 --port 8000",
+    "api:test": "apps/api/.venv/Scripts/python.exe -m pytest apps/api/tests -v",
+    "desktop:dev": "npm --prefix apps/desktop run dev",
+    "desktop:build": "npm run build && npm --prefix apps/desktop run build:dir",
+    "desktop:portable": "npm run build && npm --prefix apps/desktop run build",
+    "mobile:sync": "npm run build && npm --prefix apps/mobile run sync",
+    "mobile:android": "npm --prefix apps/mobile run open:android",
+    "mobile:ios": "npm --prefix apps/mobile run open:ios"
+  }
+}

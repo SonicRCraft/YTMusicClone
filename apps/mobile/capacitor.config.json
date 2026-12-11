@@ -1,0 +1,23 @@
+{
+  "appId": "com.ytmusic.downloader",
+  "appName": "YTMusic Downloader",
+  "webDir": "../web/dist",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#030303"
+  },
+  "ios": {
+    "backgroundColor": "#030303",
+    "contentInset": "automatic"
+  },
+  "plugins": {
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#030303"
+    }
+  }
+}
