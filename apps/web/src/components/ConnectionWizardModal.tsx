@@ -132,35 +132,25 @@ export const ConnectionWizardModal: React.FC = () => {
                 </div>
               )}
 
-              {/* Standard Web Google OAuth Button */}
-              {authStatus?.google_oauth_enabled ? (
-                <button
-                  type="button"
-                  onClick={handleGoogleLogin}
-                  className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-zinc-100 text-zinc-950 font-semibold text-xs flex items-center justify-center gap-2.5 shadow-sm transition-colors"
-                >
-                  <ShieldCheck className="w-4 h-4 text-rose-600" />
-                  Lanjutkan dengan Google
-                </button>
-              ) : (
-                <div className="rounded-xl bg-zinc-950/70 border border-zinc-800 p-3 text-[11px] text-zinc-400 space-y-1">
-                  <div className="font-medium text-zinc-300">Login Google OAuth belum diaktifkan admin</div>
-                  <div>
-                    Isi <code className="text-zinc-200">GOOGLE_CLIENT_ID</code> &amp;{" "}
-                    <code className="text-zinc-200">GOOGLE_CLIENT_SECRET</code> (tipe <b>Web application</b>) di
-                    server dengan Redirect URI:{" "}
-                    <code className="text-zinc-200 break-all">
-                      {authStatus?.google_redirect_uri || `${window.location.origin}/api/auth/google/callback`}
-                    </code>
-                  </div>
-                </div>
-              )}
+              {/* Standard Web Google OAuth Button (only shown when enabled) */}
+              {authStatus?.google_oauth_enabled && (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleGoogleLogin}
+                    className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-zinc-100 text-zinc-950 font-semibold text-xs flex items-center justify-center gap-2.5 shadow-sm transition-colors"
+                  >
+                    <ShieldCheck className="w-4 h-4 text-rose-600" />
+                    Lanjutkan dengan Google
+                  </button>
 
-              <div className="flex items-center gap-3 text-[11px] text-zinc-500">
-                <div className="h-px flex-1 bg-zinc-800" />
-                <span>atau gunakan Email</span>
-                <div className="h-px flex-1 bg-zinc-800" />
-              </div>
+                  <div className="flex items-center gap-3 text-[11px] text-zinc-500">
+                    <div className="h-px flex-1 bg-zinc-800" />
+                    <span>atau gunakan Email</span>
+                    <div className="h-px flex-1 bg-zinc-800" />
+                  </div>
+                </>
+              )}
 
               <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-zinc-950 border border-zinc-800">
                 <button

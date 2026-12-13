@@ -530,3 +530,63 @@ def test_preview_cache_and_data_saver_quality():
             r3 = client.post("/api/preview/abc12345/prefetch?quality=high")
             assert r3.status_code == 200
             assert calls == [("abc12345", "eco"), ("abc12345", "high")]
+
+
+def test_play_history_and_personalized_recommendations():
+    ytmusic_service.invalidate_home_cache()
+
+    class FakeRecYTM:
+        def get_mood_categories(self):
+            return {"Moods & moments": [{"title": "Chill", "params": "p_chill"}]}
+
+        def get_watch_playlist(self, videoId: str, radio: bool = False, limit: int = 14):
+            return {
+                "tracks": [
+                    {"videoId": videoId, "title": "Seed", "artists": [{"name": "Seed Artist"}]},
+                    {"videoId": f"rec_from_{videoId}", "title": f"Rec From {videoId}", "artists": [{"name": "Rec Artist"}]},
+                ],
+                "related": f"rel_{videoId}",
+            }
+
+        def get_song_related(self, related_id: str):
+            return []
+
+    with patch.object(ytmusic_service, "_get_public_ytm", return_value=FakeRecYTM()):
+        with TestClient(app) as client:
+            tok_a = _register_and_login(client, "listener_a@example.com", "Listener A")
+            tok_b = _register_and_login(client, "listener_b@example.com", "Listener B")
+            h_a = {"Authorization": f"Bearer {tok_a}"}
+            h_b = {"Authorization": f"Bearer {tok_b}"}
+
+            for _ in range(3):
+                r = client.post(
+                    "/api/library/history/play",
+                    json={"video_id": "song_top_x", "title": "Song X", "artist": "Artist X"},
+                    headers=h_a,
+                )
+                assert r.status_code == 200
+            assert r.json()["play_count"] == 3
+
+            r_y = client.post(
+                "/api/library/history/play",
+                json={"video_id": "song_y_1", "title": "Song Y", "artist": "Artist Y"},
+                headers=h_a,
+            )
+            assert r_y.status_code == 200
+            assert r_y.json()["play_count"] == 1
+
+            top_a = client.get("/api/library/history/top", headers=h_a)
+            assert top_a.status_code == 200
+            assert [t["video_id"] for t in top_a.json()] == ["song_top_x", "song_y_1"]
+
+            # User B has isolated empty play history
+            top_b = client.get("/api/library/history/top", headers=h_b)
+            assert top_b.status_code == 200
+            assert top_b.json() == []
+
+            # User A's Beranda seeds recommendations from their top-played song
+            home_a = client.get("/api/home?refresh=true", headers=h_a)
+            assert home_a.status_code == 200
+            data = home_a.json()
+            assert data["listen_again"][0]["video_id"] == "song_top_x"
+            assert any(t["video_id"] == "rec_from_song_top_x" for t in data["quick_picks"])

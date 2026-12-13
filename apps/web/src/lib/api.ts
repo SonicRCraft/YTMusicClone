@@ -122,6 +122,20 @@ export const api = {
       body: JSON.stringify(track),
     }),
   getLibraryAlbums: () => request<AlbumSummary[]>("/api/library/albums"),
+  recordPlay: (track: {
+    video_id: string;
+    title: string;
+    artist: string;
+    album?: string | null;
+    duration?: string | null;
+    thumbnail_url?: string | null;
+  }) =>
+    request<{ ok: boolean; play_count: number }>("/api/library/history/play", {
+      method: "POST",
+      body: JSON.stringify(track),
+    }),
+  getTopPlayed: (limit = 20) =>
+    request<TrackItem[]>(`/api/library/history/top?limit=${limit}`),
 
   // Downloads
   enqueueDownload: (

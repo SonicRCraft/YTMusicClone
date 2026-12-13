@@ -108,6 +108,9 @@ interface AppContextValue {
   deleteLocalPlaylist: (id: string) => Promise<void>;
   addToLocalPlaylist: (playlistId: string, videoId: string) => Promise<void>;
   removeFromLocalPlaylist: (playlistId: string, videoId: string) => Promise<void>;
+  // Account Likes
+  likedVideoIds: Set<string>;
+  toggleLikeTrack: (track: PlayableTrack) => Promise<void>;
   // UI helpers
   toasts: ToastMessage[];
   pushToast: (type: ToastMessage["type"], text: string) => void;
@@ -169,6 +172,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [offlineTracks, setOfflineTracks] = useState<OfflineTrackMeta[]>([]);
   const [savingOfflineIds, setSavingOfflineIds] = useState<Set<string>>(new Set());
   const [offlinePlaylists, setOfflinePlaylists] = useState<OfflinePlaylist[]>([]);
+  const [likedVideoIds, setLikedVideoIds] = useState<Set<string>>(new Set());
+  const recordedPlayKeyRef = useRef<string>("");
 
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -296,6 +301,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     void refreshSettings();
   }, [refreshSettings, authStatus?.connected, authStatus?.user_id]);
 
+  // Load liked song IDs per authenticated user
+  useEffect(() => {
+    if (!authStatus?.connected || !isOnline) {
+      setLikedVideoIds(new Set());
+      return;
+    }
+    api
+      .getLikedSongs()
+      .then((res) => setLikedVideoIds(new Set(res.tracks.map((t) => t.video_id))))
+      .catch(() => undefined);
+  }, [authStatus?.connected, authStatus?.user_id, isOnline]);
+
   // Real-time SSE listener for Download Queue (per authenticated user)
   useEffect(() => {
     if (!isOnline || !authStatus?.connected) {
@@ -393,6 +410,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const completed = completedByVideoId.get(item.video_id);
     return completed ? { ...item, download_id: completed.id } : item;
   }, [currentTrackIndex, playerQueue, completedByVideoId]);
+
+  // Record play history after 3 seconds of active playback for personalized recommendations
+  useEffect(() => {
+    if (!isPlaying || !isOnline || !authStatus?.connected || !currentTrack) return;
+    const playKey = `${authStatus.user_id ?? ""}:${currentTrackIndex}:${currentTrack.video_id}`;
+    if (recordedPlayKeyRef.current === playKey) return;
+
+    const timer = window.setTimeout(() => {
+      recordedPlayKeyRef.current = playKey;
+      void api
+        .recordPlay({
+          video_id: currentTrack.video_id,
+          title: currentTrack.title,
+          artist: currentTrack.artist,
+          album: currentTrack.album ?? null,
+          duration: currentTrack.duration ?? null,
+          thumbnail_url: currentTrack.thumbnail_url ?? null,
+        })
+        .catch(() => undefined);
+    }, 3000);
+
+    return () => window.clearTimeout(timer);
+  }, [authStatus?.connected, authStatus?.user_id, currentTrack, currentTrackIndex, isOnline, isPlaying]);
 
   const fetchAutoPlayTracks = useCallback(
     async (
@@ -816,6 +856,42 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [refreshOfflineLibrary]
   );
 
+  const toggleLikeTrack = useCallback(
+    async (track: PlayableTrack) => {
+      if (!authStatus?.connected) {
+        pushToast("info", "Silakan masuk (Login) terlebih dahulu untuk menyukai lagu.");
+        setAuthModalOpen(true);
+        return;
+      }
+      const alreadyLiked = likedVideoIds.has(track.video_id);
+      try {
+        if (alreadyLiked) {
+          await api.unlikeTrack(track.video_id);
+          setLikedVideoIds((prev) => {
+            const next = new Set(prev);
+            next.delete(track.video_id);
+            return next;
+          });
+          pushToast("info", `Dihapus dari Liked Songs: ${track.title}`);
+        } else {
+          await api.likeTrack({
+            video_id: track.video_id,
+            title: track.title,
+            artist: track.artist,
+            album: track.album ?? null,
+            duration: track.duration ?? null,
+            thumbnail_url: track.thumbnail_url ?? null,
+          });
+          setLikedVideoIds((prev) => new Set(prev).add(track.video_id));
+          pushToast("success", `Disukai: ${track.title}`);
+        }
+      } catch (err) {
+        pushToast("error", err instanceof Error ? err.message : "Gagal memperbarui Liked Songs.");
+      }
+    },
+    [authStatus?.connected, likedVideoIds, pushToast]
+  );
+
   const createLocalPlaylist = useCallback(
     async (name: string) => {
       await createOfflinePlaylist(name);
@@ -993,6 +1069,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     deleteLocalPlaylist,
     addToLocalPlaylist,
     removeFromLocalPlaylist,
+    likedVideoIds,
+    toggleLikeTrack,
     toasts,
     pushToast,
     dismissToast,

@@ -10,6 +10,7 @@ from app.models.schemas import (
     CreatePlaylistRequest,
     PlaylistDetail,
     PlaylistSummary,
+    TrackItem,
     UserTrackPayload,
 )
 from app.services import auth_service, ytmusic_service
@@ -112,6 +113,37 @@ def remove_track_from_playlist(
     if not ok:
         raise HTTPException(status_code=404, detail="Lagu atau playlist tidak ditemukan.")
     return {"ok": True}
+
+
+@router.post("/history/play")
+def record_track_play(
+    payload: UserTrackPayload,
+    user: dict[str, Any] = Depends(auth_service.require_current_user),
+) -> dict[str, Any]:
+    count = db.record_play_event(user["id"], payload.model_dump())
+    ytmusic_service.invalidate_home_cache(user["id"])
+    return {"ok": True, "play_count": count}
+
+
+@router.get("/history/top", response_model=list[TrackItem])
+def get_top_played(
+    limit: int = Query(default=20, ge=1, le=100),
+    user: dict[str, Any] = Depends(auth_service.require_current_user),
+) -> list[TrackItem]:
+    downloaded_ids = db.get_completed_video_ids(user_id=user["id"])
+    rows = db.list_top_played_tracks(user["id"], limit=limit)
+    return [
+        TrackItem(
+            video_id=r["video_id"],
+            title=r["title"],
+            artist=r["artist"],
+            album=r.get("album"),
+            duration=r.get("duration"),
+            thumbnail_url=ytmusic_service.upgrade_thumbnail_url(r.get("thumbnail_url"), size=600),
+            is_downloaded=r["video_id"] in downloaded_ids,
+        )
+        for r in rows
+    ]
 
 
 @router.get("/albums", response_model=list[AlbumSummary])

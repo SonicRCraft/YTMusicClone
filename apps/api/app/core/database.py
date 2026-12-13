@@ -226,6 +226,27 @@ def init_db() -> None:
             """
         )
 
+        db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS user_play_history (
+                user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                video_id TEXT NOT NULL,
+                title TEXT NOT NULL,
+                artist TEXT NOT NULL,
+                album TEXT,
+                duration TEXT,
+                thumbnail_url TEXT,
+                play_count INTEGER NOT NULL DEFAULT 1,
+                first_played_at TEXT NOT NULL,
+                last_played_at TEXT NOT NULL,
+                PRIMARY KEY (user_id, video_id)
+            )
+            """
+        )
+        db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_play_history_user_top ON user_play_history(user_id, play_count DESC, last_played_at DESC)"
+        )
+
         now = utc_now_iso()
         db.execute(
             """
@@ -779,3 +800,81 @@ def remove_track_from_user_playlist(user_id: str, playlist_id: str, video_id: st
             (playlist_id, video_id),
         )
         return cur.rowcount > 0
+
+
+# ==========================================
+# Per-User Play History & Recommendations
+# ==========================================
+
+
+def record_play_event(user_id: str, track: dict[str, Any]) -> int:
+    now = utc_now_iso()
+    video_id = str(track["video_id"]).strip()
+    title = (track.get("title") or "Untitled").strip()
+    artist = (track.get("artist") or "Unknown Artist").strip()
+    album = track.get("album")
+    duration = track.get("duration")
+    thumbnail_url = track.get("thumbnail_url")
+
+    with get_conn() as db:
+        db.execute(
+            """
+            INSERT INTO user_play_history (
+                user_id, video_id, title, artist, album, duration, thumbnail_url,
+                play_count, first_played_at, last_played_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+            ON CONFLICT(user_id, video_id) DO UPDATE SET
+                title = excluded.title,
+                artist = excluded.artist,
+                album = COALESCE(excluded.album, user_play_history.album),
+                duration = COALESCE(excluded.duration, user_play_history.duration),
+                thumbnail_url = COALESCE(excluded.thumbnail_url, user_play_history.thumbnail_url),
+                play_count = user_play_history.play_count + 1,
+                last_played_at = excluded.last_played_at
+            """,
+            (user_id, video_id, title, artist, album, duration, thumbnail_url, now, now),
+        )
+        row = db.fetchone(
+            "SELECT play_count FROM user_play_history WHERE user_id = ? AND video_id = ?",
+            (user_id, video_id),
+        )
+    return int(row["play_count"]) if row else 1
+
+
+def list_top_played_tracks(user_id: str, limit: int = 20) -> list[dict[str, Any]]:
+    with get_conn() as db:
+        return db.fetchall(
+            """
+            SELECT * FROM user_play_history
+            WHERE user_id = ?
+            ORDER BY play_count DESC, last_played_at DESC
+            LIMIT ?
+            """,
+            (user_id, limit),
+        )
+
+
+def list_recent_played_tracks(user_id: str, limit: int = 20) -> list[dict[str, Any]]:
+    with get_conn() as db:
+        return db.fetchall(
+            """
+            SELECT * FROM user_play_history
+            WHERE user_id = ?
+            ORDER BY last_played_at DESC
+            LIMIT ?
+            """,
+            (user_id, limit),
+        )
+
+
+def list_forgotten_played_tracks(user_id: str, limit: int = 14) -> list[dict[str, Any]]:
+    with get_conn() as db:
+        return db.fetchall(
+            """
+            SELECT * FROM user_play_history
+            WHERE user_id = ?
+            ORDER BY play_count DESC, last_played_at ASC
+            LIMIT ?
+            """,
+            (user_id, limit),
+        )

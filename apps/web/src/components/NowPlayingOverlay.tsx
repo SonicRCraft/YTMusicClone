@@ -68,6 +68,8 @@ export const NowPlayingOverlay: React.FC = () => {
     offlineTracks,
     saveTrackOffline,
     toggleFavoriteOffline,
+    likedVideoIds,
+    toggleLikeTrack,
     downloadedVideoIds,
     isOnline,
   } = useApp();
@@ -258,20 +260,26 @@ export const NowPlayingOverlay: React.FC = () => {
             <div className="space-y-1 max-w-sm w-full">
               <div className="flex items-center justify-center gap-2">
                 <h2 className="text-xl font-bold text-white truncate">{currentTrack.title}</h2>
-                {isOfflineSaved && (
-                  <button
-                    type="button"
-                    onClick={() => void toggleFavoriteOffline(currentTrack.video_id)}
-                    className="p-1 text-zinc-400 hover:text-rose-500"
-                    title="Favorit Offline"
-                  >
-                    <Heart
-                      className={`w-5 h-5 ${
-                        currentOfflineMeta?.is_favorite ? "fill-rose-500 text-rose-500" : ""
-                      }`}
-                    />
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isOnline) {
+                      void toggleLikeTrack(currentTrack);
+                    } else if (isOfflineSaved) {
+                      void toggleFavoriteOffline(currentTrack.video_id);
+                    }
+                  }}
+                  className="p-1 text-zinc-400 hover:text-rose-500 shrink-0"
+                  title="Sukai Lagu"
+                >
+                  <Heart
+                    className={`w-5 h-5 ${
+                      likedVideoIds.has(currentTrack.video_id) || currentOfflineMeta?.is_favorite
+                        ? "fill-rose-500 text-rose-500"
+                        : ""
+                    }`}
+                  />
+                </button>
               </div>
               <p className="text-sm text-zinc-400 truncate">
                 {currentTrack.artist}

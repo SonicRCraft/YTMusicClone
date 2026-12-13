@@ -722,13 +722,33 @@ def _fetch_seed_radio_and_related(seed_video_id: str) -> tuple[list[dict[str, An
     return radio_tracks, rel_sections
 
 
+def _history_rows_to_tracks(rows: list[dict[str, Any]], downloaded_ids: set[str]) -> list[TrackItem]:
+    return [
+        TrackItem(
+            video_id=r["video_id"],
+            title=r.get("title") or "Untitled",
+            artist=r.get("artist") or "Unknown Artist",
+            album=r.get("album"),
+            duration=r.get("duration"),
+            thumbnail_url=upgrade_thumbnail_url(r.get("thumbnail_url"), size=600),
+            is_downloaded=r["video_id"] in downloaded_ids,
+        )
+        for r in rows
+        if r.get("video_id")
+    ]
+
+
 def _build_google_oauth_home(
     moods: list[MoodChip],
     downloaded_ids: set[str],
     user: dict[str, Any],
 ) -> HomeFeedResponse:
-    """Build personalized YouTube Music Beranda seeded from user's LM Liked Music & personal playlists."""
+    """Build personalized YouTube Music Beranda seeded from user's top-played songs, likes & playlists."""
     user_id = str(user["id"])
+    top_played = _history_rows_to_tracks(db.list_top_played_tracks(user_id, limit=16), downloaded_ids)
+    recent_played = _history_rows_to_tracks(db.list_recent_played_tracks(user_id, limit=10), downloaded_ids)
+    forgotten_played = _history_rows_to_tracks(db.list_forgotten_played_tracks(user_id, limit=10), downloaded_ids)
+
     lm_tracks: list[TrackItem] = []
     try:
         lm_tracks = get_liked_songs(limit=30, user=user).tracks
@@ -750,10 +770,10 @@ def _build_google_oauth_home(
 
     dl_tracks = _downloaded_tracks_list(limit=12, user_id=user_id)
 
-    # 1. Dengarkan lagi: user's LM Liked Music + playlist tracks + recent downloads
+    # 1. Dengarkan lagi: prioritize most-played & recently-played songs, then likes/playlists/downloads
     listen_again: list[TrackItem] = []
     seen_listen: set[str] = set()
-    for t in [*lm_tracks[:8], *playlist_tracks[:6], *dl_tracks[:6]]:
+    for t in [*top_played[:8], *recent_played[:6], *lm_tracks[:6], *playlist_tracks[:4], *dl_tracks[:4]]:
         if t.video_id in seen_listen:
             continue
         seen_listen.add(t.video_id)
@@ -761,14 +781,14 @@ def _build_google_oauth_home(
         if len(listen_again) >= 14:
             break
 
-    # 2. Pick up to 4 diverse seeds across user's LM + personal playlists + recent downloads
+    # 2. Pick up to 4 diverse seeds prioritizing user's most-listened songs first
     seeds: list[str] = []
-    for candidate_pool in (lm_tracks[:3], playlist_tracks[:3], lm_tracks[3:6], dl_tracks[:3]):
+    for candidate_pool in (top_played[:4], lm_tracks[:3], playlist_tracks[:3], dl_tracks[:3]):
         for t in candidate_pool:
             if t.video_id not in seeds:
                 seeds.append(t.video_id)
                 break
-    for t in [*lm_tracks, *playlist_tracks, *dl_tracks]:
+    for t in [*top_played, *lm_tracks, *playlist_tracks, *dl_tracks]:
         if len(seeds) >= 4:
             break
         if t.video_id not in seeds:
@@ -892,10 +912,10 @@ def _build_google_oauth_home(
             )
         )
 
-    # 5. Favorit yang terlupakan (older tracks from user's library/downloads not in listen_again)
+    # 5. Favorit yang terlupakan (older frequently-played or library tracks not in listen_again)
     forgotten: list[TrackItem] = []
     seen_forg: set[str] = set()
-    for t in [*reversed(playlist_tracks), *reversed(lm_tracks), *reversed(dl_tracks)]:
+    for t in [*forgotten_played, *reversed(playlist_tracks), *reversed(lm_tracks), *reversed(dl_tracks)]:
         if t.video_id in seen_listen or t.video_id in seen_forg:
             continue
         seen_forg.add(t.video_id)
@@ -930,7 +950,12 @@ def get_home_feed(
 
     moods = _get_mood_chips()
 
-    if user is not None and (has_google or db.list_liked_tracks(user_id or "", limit=1) or downloaded_ids):
+    if user is not None and (
+        has_google
+        or db.list_top_played_tracks(user_id or "", limit=1)
+        or db.list_liked_tracks(user_id or "", limit=1)
+        or downloaded_ids
+    ):
         resp = _build_google_oauth_home(moods, downloaded_ids, user=user)
     else:
         pub_ytm = _get_public_ytm()
