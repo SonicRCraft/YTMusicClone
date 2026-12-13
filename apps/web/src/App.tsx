@@ -71,7 +71,7 @@ const AppShell: React.FC = () => {
       {/* Mobile Drawer */}
       {mobileNavOpen && (
         <div className="fixed inset-0 z-50 bg-black/75 md:hidden flex">
-          <div className="w-64 bg-[#030303] border-r border-white/10 p-4 flex flex-col justify-between">
+          <div className="w-64 bg-[#030303] border-r border-white/10 px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)] flex flex-col justify-between">
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-white">YTMusic Downloader</span>
@@ -144,7 +144,7 @@ const AppShell: React.FC = () => {
             "radial-gradient(ellipse 80% 40% at 20% 0%, rgba(159, 18, 57, 0.16), transparent 60%)",
         }}
       >
-        <header className="px-2.5 sm:px-6 py-2.5 sm:py-3 border-b border-white/10 flex items-center gap-1.5 sm:gap-2.5 bg-[#030303]/90 md:backdrop-blur-md">
+        <header className="px-2.5 sm:px-6 pt-[calc(env(safe-area-inset-top)+0.625rem)] pb-2.5 sm:py-3 border-b border-white/10 flex items-center gap-1.5 sm:gap-2.5 bg-[#030303]/90 md:backdrop-blur-md">
           <button
             type="button"
             onClick={() => setMobileNavOpen(true)}

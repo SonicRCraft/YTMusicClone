@@ -163,7 +163,7 @@ export const NowPlayingOverlay: React.FC = () => {
       <div className="absolute inset-0 bg-gradient-to-b from-rose-950/30 via-[#030303]/90 to-[#030303] pointer-events-none" />
 
       {/* Top Header */}
-      <header className="relative z-10 px-3 sm:px-8 py-3 sm:py-4 flex items-center justify-between gap-2 border-b border-white/10">
+      <header className="relative z-10 px-3 sm:px-8 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-3 sm:py-4 flex items-center justify-between gap-2 border-b border-white/10">
         <button
           type="button"
           onClick={() => setNowPlayingOpen(false)}
