@@ -49,7 +49,7 @@ export const SearchPage: React.FC<SearchPageProps> = ({
 
       {loading ? (
         <div className="flex flex-col items-center justify-center py-20 text-zinc-400 gap-3">
-          <Loader2 className="w-7 h-7 animate-spin text-rose-500" />
+          <Loader2 className="w-7 h-7 animate-spin text-zinc-300" />
           <span className="text-sm">Mencari di katalog YouTube Music...</span>
         </div>
       ) : error ? (
@@ -59,7 +59,7 @@ export const SearchPage: React.FC<SearchPageProps> = ({
       ) : !results ? (
         <div className="py-12 space-y-8">
           <div className="max-w-xl mx-auto text-center space-y-3">
-            <div className="w-14 h-14 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-500 flex items-center justify-center mx-auto">
+            <div className="w-14 h-14 rounded-2xl bg-white/[0.06] border border-white/10 text-zinc-300 flex items-center justify-center mx-auto">
               <Search className="w-7 h-7" />
             </div>
             <h1 className="text-xl font-bold text-white">Cari & Unduh Lagu Tanpa Copy-Paste Link</h1>
@@ -76,7 +76,7 @@ export const SearchPage: React.FC<SearchPageProps> = ({
               onClick={() => navigate({ name: "liked" })}
               className="flex items-center gap-3.5 p-4 rounded-2xl bg-zinc-900/70 hover:bg-zinc-900 border border-zinc-800 text-left transition-colors"
             >
-              <div className="w-10 h-10 rounded-xl bg-rose-500/15 text-rose-400 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-white/10 text-zinc-200 flex items-center justify-center shrink-0">
                 <Heart className="w-5 h-5" />
               </div>
               <div>
@@ -110,7 +110,7 @@ export const SearchPage: React.FC<SearchPageProps> = ({
               <button
                 type="button"
                 onClick={() => setAuthModalOpen(true)}
-                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white shrink-0 transition-colors"
+                className="px-4 py-2 rounded-xl bg-white hover:bg-zinc-200 text-xs font-semibold text-zinc-950 shrink-0 transition-colors"
               >
                 Hubungkan Akun
               </button>
@@ -131,7 +131,7 @@ export const SearchPage: React.FC<SearchPageProps> = ({
           {results.songs.length > 0 && (
             <section className="space-y-2.5">
               <div className="flex items-center gap-2 text-sm font-semibold text-white">
-                <Music2 className="w-4 h-4 text-rose-500" />
+                <Music2 className="w-4 h-4 text-amber-400" />
                 <span>Songs</span>
                 <span className="text-xs font-normal text-zinc-500">({results.songs.length})</span>
               </div>
@@ -146,7 +146,7 @@ export const SearchPage: React.FC<SearchPageProps> = ({
           {results.albums.length > 0 && (
             <section className="space-y-3">
               <div className="flex items-center gap-2 text-sm font-semibold text-white">
-                <Disc className="w-4 h-4 text-rose-500" />
+                <Disc className="w-4 h-4 text-amber-400" />
                 <span>Albums</span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
@@ -180,7 +180,7 @@ export const SearchPage: React.FC<SearchPageProps> = ({
           {results.artists.length > 0 && (
             <section className="space-y-3">
               <div className="flex items-center gap-2 text-sm font-semibold text-white">
-                <User className="w-4 h-4 text-rose-500" />
+                <User className="w-4 h-4 text-amber-400" />
                 <span>Artists</span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
@@ -213,7 +213,7 @@ export const SearchPage: React.FC<SearchPageProps> = ({
           {results.playlists.length > 0 && (
             <section className="space-y-3">
               <div className="flex items-center gap-2 text-sm font-semibold text-white">
-                <ListMusic className="w-4 h-4 text-rose-500" />
+                <ListMusic className="w-4 h-4 text-amber-400" />
                 <span>Playlists</span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">

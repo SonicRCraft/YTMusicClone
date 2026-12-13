@@ -100,7 +100,7 @@ export const HistoryPage: React.FC = () => {
               type="button"
               disabled={zipping}
               onClick={() => void handleDownloadZip()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-zinc-200 text-xs font-semibold text-zinc-950 transition-colors"
             >
               <Archive className="w-3.5 h-3.5" />
               Unduh ZIP ({completedSelected.length})
@@ -123,7 +123,7 @@ export const HistoryPage: React.FC = () => {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Cari di riwayat unduhan..."
-          className="w-full bg-zinc-900 border border-zinc-800 focus:border-rose-500/70 focus:outline-none rounded-xl pl-9 pr-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500"
+          className="w-full bg-zinc-900 border border-zinc-800 focus:border-white/35 focus:outline-none rounded-xl pl-9 pr-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500"
         />
       </div>
 
@@ -142,7 +142,7 @@ export const HistoryPage: React.FC = () => {
                     type="checkbox"
                     checked={selectedIds.has(job.id)}
                     onChange={() => toggleSelect(job.id)}
-                    className="w-4 h-4 accent-rose-600 rounded cursor-pointer shrink-0"
+                    className="w-4 h-4 accent-white rounded cursor-pointer shrink-0"
                   />
                 ) : (
                   <div className="w-4 shrink-0" />
@@ -199,7 +199,7 @@ export const HistoryPage: React.FC = () => {
                     job.status === "completed"
                       ? "bg-emerald-500/15 text-emerald-400"
                       : job.status === "failed" || job.status === "cancelled"
-                      ? "bg-rose-500/15 text-rose-400"
+                      ? "bg-white/10 text-zinc-200"
                       : "bg-amber-500/15 text-amber-300"
                   }`}
                 >

@@ -43,7 +43,7 @@ export const MobileInstallModal: React.FC = () => {
       <div className="bg-zinc-950 border border-zinc-800 rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
         <div className="px-5 py-4 border-b border-zinc-800 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <Smartphone className="w-5 h-5 text-rose-500" />
+            <Smartphone className="w-5 h-5 text-amber-400" />
             <div>
               <h2 className="text-base font-semibold text-white">Install di iOS & Android</h2>
               <p className="text-xs text-zinc-400">Mendukung pemutaran audio di belakang layar & kontrol Lock Screen</p>
@@ -69,7 +69,7 @@ export const MobileInstallModal: React.FC = () => {
                   setMobileModalOpen(false);
                 }
               }}
-              className="w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white flex items-center justify-center gap-2 transition-colors"
+              className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-zinc-200 text-xs font-semibold text-zinc-950 flex items-center justify-center gap-2 transition-colors"
             >
               <Download className="w-4 h-4" />
               Install Aplikasi ke Perangkat Ini Sekarang

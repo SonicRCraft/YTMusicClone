@@ -182,7 +182,7 @@ export const OfflinePage: React.FC = () => {
                 )}
                 <div className="absolute inset-0 bg-black/45 flex items-center justify-center">
                   {isCurrent && isPlaying ? (
-                    <Pause className="w-4 h-4 text-rose-400 fill-rose-400" />
+                    <Pause className="w-4 h-4 text-amber-400 fill-amber-400" />
                   ) : (
                     <Play className="w-4 h-4 text-white fill-white" />
                   )}
@@ -208,10 +208,10 @@ export const OfflinePage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => void toggleFavoriteOffline(track.video_id)}
-                  className="p-2 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-rose-500"
+                  className="p-2 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-amber-400"
                   title="Favorit"
                 >
-                  <Heart className={`w-4 h-4 ${track.is_favorite ? "fill-rose-500 text-rose-500" : ""}`} />
+                  <Heart className={`w-4 h-4 ${track.is_favorite ? "fill-rose-500 text-amber-400" : ""}`} />
                 </button>
 
                 {!inPlaylistId && offlinePlaylists.length > 0 && (
@@ -322,7 +322,7 @@ export const OfflinePage: React.FC = () => {
               type="button"
               disabled={Boolean(syncingProgress)}
               onClick={() => void handleSyncAllFromMinio()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-rose-600 hover:bg-rose-500 disabled:opacity-60 text-xs font-semibold text-white transition-colors"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white hover:bg-zinc-200 disabled:opacity-60 text-xs font-semibold text-zinc-950 transition-colors"
             >
               {syncingProgress ? (
                 <>
@@ -416,7 +416,7 @@ export const OfflinePage: React.FC = () => {
               />
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-zinc-200 text-xs font-semibold text-zinc-950"
               >
                 <FolderPlus className="w-4 h-4" />
                 Buat
@@ -439,7 +439,7 @@ export const OfflinePage: React.FC = () => {
                       onClick={() => setSelectedPlaylist(pl)}
                       className="flex items-center gap-3 min-w-0 flex-1 text-left"
                     >
-                      <div className="w-11 h-11 rounded-xl bg-rose-500/15 text-rose-400 flex items-center justify-center shrink-0">
+                      <div className="w-11 h-11 rounded-xl bg-white/10 text-zinc-200 flex items-center justify-center shrink-0">
                         <ListMusic className="w-5 h-5" />
                       </div>
                       <div className="min-w-0">

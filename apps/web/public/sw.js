@@ -1,4 +1,4 @@
-const CACHE_NAME = "ytmusic-dl-shell-v5";
+const CACHE_NAME = "ytmusic-dl-shell-v6";
 const IMG_CACHE = "ytmusic-img-v1";
 const APP_SHELL = [
   "/",

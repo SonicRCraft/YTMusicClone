@@ -36,7 +36,7 @@ export const QueueDrawer: React.FC = () => {
   }
 
   return (
-    <div className="border-t border-white/10 bg-[#0b0d18] md:bg-[#0b0d18]/95 md:backdrop-blur-md z-30">
+    <div className="border-t border-white/[0.08] bg-[#0e0e11] z-30">
       {isQueueExpanded && (
         <div className="max-h-80 overflow-y-auto border-b border-zinc-800 p-4 space-y-2">
           <div className="flex items-center justify-between mb-2">
@@ -84,9 +84,7 @@ export const QueueDrawer: React.FC = () => {
                       <div className="flex-1 h-1.5 rounded-full bg-zinc-800 overflow-hidden">
                         <div
                           className={`h-full transition-all duration-300 ${
-                            job.status === "completed"
-                              ? "bg-emerald-500"
-                              : "bg-gradient-to-r from-violet-500 via-fuchsia-500 to-cyan-400"
+                            job.status === "completed" ? "bg-emerald-500" : "bg-amber-400"
                           }`}
                           style={{ width: `${Math.max(4, Math.min(100, job.progress))}%` }}
                         />

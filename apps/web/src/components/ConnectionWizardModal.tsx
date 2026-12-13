@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { CheckCircle2, Loader2, LogIn, LogOut, Mail, ShieldCheck, UserPlus, X } from "lucide-react";
+import { Disc3, Loader2, LogOut, X } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { api } from "../lib/api";
 import { apiUrl } from "../lib/serverUrl";
@@ -29,17 +29,17 @@ export const ConnectionWizardModal: React.FC = () => {
     try {
       if (tab === "register") {
         await api.register({ name: name.trim(), email: email.trim(), password });
-        pushToast("success", "Akun baru berhasil dibuat dan masuk!");
+        pushToast("success", "Akun berhasil dibuat.");
       } else {
         await api.login({ email: email.trim(), password });
-        pushToast("success", "Berhasil masuk ke akun Anda.");
+        pushToast("success", "Berhasil masuk.");
       }
       await refreshAuth();
       await refreshSettings();
       setPassword("");
       handleClose();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Gagal memproses autentikasi.");
+      setErrorMsg(err instanceof Error ? err.message : "Autentikasi gagal.");
     } finally {
       setBusy(false);
     }
@@ -55,7 +55,7 @@ export const ConnectionWizardModal: React.FC = () => {
       await api.logout();
       await refreshAuth();
       await refreshSettings();
-      pushToast("info", "Anda telah keluar dari akun.");
+      pushToast("info", "Anda telah keluar.");
       handleClose();
     } finally {
       setBusy(false);
@@ -63,182 +63,178 @@ export const ConnectionWizardModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-      <div className="w-full max-w-md rounded-2xl bg-zinc-900 border border-zinc-800 shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-zinc-800">
-          <div>
-            <h2 className="text-base font-semibold text-white">
-              {authStatus?.connected ? "Akun Saya" : "Masuk atau Daftar Akun"}
-            </h2>
-            <p className="text-xs text-zinc-400 mt-0.5">
-              Setiap pengguna memiliki playlist, Liked Songs, dan riwayat unduhan masing-masing.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={handleClose}
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+      onClick={handleClose}
+    >
+      <div
+        className="relative w-full max-w-[380px] rounded-2xl bg-[#111114] border border-white/10 p-6 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          onClick={handleClose}
+          className="absolute top-4 right-4 p-1.5 rounded-lg text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.06] transition-colors"
+          aria-label="Tutup"
+        >
+          <X className="w-4 h-4" />
+        </button>
 
-        <div className="p-6 space-y-4">
-          {authStatus?.connected ? (
-            <div className="space-y-4">
-              <div className="flex items-center gap-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 p-4">
-                {authStatus.avatar_url ? (
-                  <img
-                    src={authStatus.avatar_url}
-                    alt={authStatus.account_name ?? "Avatar"}
-                    referrerPolicy="no-referrer"
-                    className="w-11 h-11 rounded-full object-cover border border-white/20 shrink-0"
-                  />
-                ) : (
-                  <div className="w-11 h-11 rounded-full bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0">
-                    <CheckCircle2 className="w-6 h-6" />
-                  </div>
-                )}
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm font-semibold text-white truncate">
-                    {authStatus.account_name || "Pengguna"}
-                  </div>
-                  {authStatus.account_email && (
-                    <div className="text-xs text-zinc-300 truncate">{authStatus.account_email}</div>
-                  )}
-                  <div className="text-[11px] text-emerald-300 mt-0.5">
-                    {authStatus.auth_method === "google"
-                      ? "Terhubung via Google Account"
-                      : "Terhubung via Email & Password"}
-                  </div>
+        {authStatus?.connected ? (
+          <div className="space-y-5 pt-1">
+            <div className="flex items-center gap-3.5">
+              {authStatus.avatar_url ? (
+                <img
+                  src={authStatus.avatar_url}
+                  alt={authStatus.account_name ?? "Avatar"}
+                  referrerPolicy="no-referrer"
+                  className="w-12 h-12 rounded-full object-cover border border-white/15 shrink-0"
+                />
+              ) : (
+                <div className="w-12 h-12 rounded-full bg-zinc-800 border border-white/10 text-zinc-100 flex items-center justify-center text-base font-semibold shrink-0">
+                  {(authStatus.account_name || "U").slice(0, 1).toUpperCase()}
                 </div>
+              )}
+              <div className="min-w-0 flex-1">
+                <div className="text-base font-semibold text-white truncate">
+                  {authStatus.account_name || "Pengguna"}
+                </div>
+                {authStatus.account_email && (
+                  <div className="text-xs text-zinc-400 truncate">{authStatus.account_email}</div>
+                )}
               </div>
+            </div>
+
+            <div className="h-px bg-white/[0.07]" />
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void handleLogout()}
+              className="w-full h-11 rounded-lg bg-[#18181c] hover:bg-zinc-800 border border-white/10 text-sm font-medium text-zinc-200 flex items-center justify-center gap-2 disabled:opacity-50 transition-colors"
+            >
+              {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogOut className="w-4 h-4" />}
+              Keluar
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-5">
+            <div className="flex flex-col items-center text-center space-y-2 pt-1">
+              <div className="w-10 h-10 rounded-xl bg-white/[0.06] border border-white/10 flex items-center justify-center">
+                <Disc3 className="w-5 h-5 text-white" />
+              </div>
+              <h2 className="text-lg font-semibold tracking-tight text-white">
+                {tab === "login" ? "Masuk ke Nada" : "Buat Akun Baru"}
+              </h2>
+              <p className="text-xs text-zinc-400">
+                Simpan playlist, riwayat putar, dan unduhan Anda.
+              </p>
+            </div>
+
+            {errorMsg && (
+              <div className="rounded-lg bg-red-500/10 border border-red-500/25 px-3.5 py-2.5 text-xs text-red-300">
+                {errorMsg}
+              </div>
+            )}
+
+            {authStatus?.google_oauth_enabled && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleGoogleLogin}
+                  className="w-full h-11 rounded-lg bg-[#18181c] hover:bg-zinc-800 border border-white/10 text-zinc-100 font-medium text-sm flex items-center justify-center gap-2.5 transition-colors"
+                >
+                  <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      fill="#EA4335"
+                      d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.9-5.5 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.9 1.5l2.6-2.5C16.8 3.4 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12S6.8 21.5 12 21.5c6.9 0 9.1-4.8 9.1-7.3 0-.5-.1-.9-.1-1.3H12z"
+                    />
+                  </svg>
+                  Lanjutkan dengan Google
+                </button>
+
+                <div className="flex items-center gap-3 text-[11px] text-zinc-500">
+                  <div className="h-px flex-1 bg-white/[0.08]" />
+                  <span>atau</span>
+                  <div className="h-px flex-1 bg-white/[0.08]" />
+                </div>
+              </>
+            )}
+
+            <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3">
+              {tab === "register" && (
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Nama lengkap"
+                  className="w-full h-11 rounded-lg bg-[#0a0a0c] border border-white/10 px-3.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-white/35 transition-colors"
+                />
+              )}
+
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Email"
+                className="w-full h-11 rounded-lg bg-[#0a0a0c] border border-white/10 px-3.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-white/35 transition-colors"
+              />
+
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Password (min. 6 karakter)"
+                className="w-full h-11 rounded-lg bg-[#0a0a0c] border border-white/10 px-3.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-white/35 transition-colors"
+              />
 
               <button
-                type="button"
+                type="submit"
                 disabled={busy}
-                onClick={() => void handleLogout()}
-                className="w-full py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-semibold text-zinc-100 flex items-center justify-center gap-2 disabled:opacity-50"
+                className="w-full h-11 rounded-lg bg-white hover:bg-zinc-200 disabled:opacity-50 text-sm font-semibold text-zinc-950 flex items-center justify-center gap-2 transition-colors"
               >
-                {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogOut className="w-4 h-4" />}
-                Keluar (Logout)
+                {busy && <Loader2 className="w-4 h-4 animate-spin" />}
+                {tab === "register" ? "Buat Akun" : "Masuk"}
               </button>
-            </div>
-          ) : (
-            <>
-              {errorMsg && (
-                <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 px-4 py-2.5 text-xs text-rose-300">
-                  {errorMsg}
-                </div>
-              )}
+            </form>
 
-              {/* Standard Web Google OAuth Button (only shown when enabled) */}
-              {authStatus?.google_oauth_enabled && (
+            <div className="text-center text-xs text-zinc-400 pt-1">
+              {tab === "login" ? (
                 <>
+                  Belum punya akun?{" "}
                   <button
                     type="button"
-                    onClick={handleGoogleLogin}
-                    className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-zinc-100 text-zinc-950 font-semibold text-xs flex items-center justify-center gap-2.5 shadow-sm transition-colors"
+                    onClick={() => {
+                      setTab("register");
+                      setErrorMsg(null);
+                    }}
+                    className="text-white font-medium hover:underline"
                   >
-                    <ShieldCheck className="w-4 h-4 text-rose-600" />
-                    Lanjutkan dengan Google
+                    Daftar
                   </button>
-
-                  <div className="flex items-center gap-3 text-[11px] text-zinc-500">
-                    <div className="h-px flex-1 bg-zinc-800" />
-                    <span>atau gunakan Email</span>
-                    <div className="h-px flex-1 bg-zinc-800" />
-                  </div>
+                </>
+              ) : (
+                <>
+                  Sudah punya akun?{" "}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTab("login");
+                      setErrorMsg(null);
+                    }}
+                    className="text-white font-medium hover:underline"
+                  >
+                    Masuk
+                  </button>
                 </>
               )}
-
-              <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-zinc-950 border border-zinc-800">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTab("login");
-                    setErrorMsg(null);
-                  }}
-                  className={`py-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 transition-colors ${
-                    tab === "login" ? "bg-zinc-800 text-white" : "text-zinc-400 hover:text-zinc-200"
-                  }`}
-                >
-                  <LogIn className="w-3.5 h-3.5" />
-                  Masuk
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTab("register");
-                    setErrorMsg(null);
-                  }}
-                  className={`py-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 transition-colors ${
-                    tab === "register" ? "bg-zinc-800 text-white" : "text-zinc-400 hover:text-zinc-200"
-                  }`}
-                >
-                  <UserPlus className="w-3.5 h-3.5" />
-                  Daftar Baru
-                </button>
-              </div>
-
-              <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3">
-                {tab === "register" && (
-                  <label className="block space-y-1">
-                    <span className="text-[11px] text-zinc-400">Nama Lengkap</span>
-                    <input
-                      type="text"
-                      required
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="Nama Anda"
-                      className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-rose-500"
-                    />
-                  </label>
-                )}
-
-                <label className="block space-y-1">
-                  <span className="text-[11px] text-zinc-400">Email</span>
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="nama@email.com"
-                    className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-rose-500"
-                  />
-                </label>
-
-                <label className="block space-y-1">
-                  <span className="text-[11px] text-zinc-400">Password</span>
-                  <input
-                    type="password"
-                    required
-                    minLength={6}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Minimal 6 karakter"
-                    className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-rose-500"
-                  />
-                </label>
-
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-xs font-semibold text-white flex items-center justify-center gap-2 transition-colors"
-                >
-                  {busy ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : tab === "register" ? (
-                    <UserPlus className="w-4 h-4" />
-                  ) : (
-                    <Mail className="w-4 h-4" />
-                  )}
-                  {tab === "register" ? "Buat Akun & Masuk" : "Masuk dengan Email"}
-                </button>
-              </form>
-            </>
-          )}
-        </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -100,7 +100,7 @@ export const DetailPage: React.FC<DetailPageProps> = ({ kind, id }) => {
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center py-24 text-zinc-400 gap-3">
-        <Loader2 className="w-7 h-7 animate-spin text-rose-500" />
+        <Loader2 className="w-7 h-7 animate-spin text-zinc-300" />
         <span className="text-sm">Memuat daftar lagu...</span>
       </div>
     );
@@ -118,7 +118,7 @@ export const DetailPage: React.FC<DetailPageProps> = ({ kind, id }) => {
           <button
             type="button"
             onClick={() => setAuthModalOpen(true)}
-            className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white"
+            className="px-4 py-2 rounded-xl bg-white hover:bg-zinc-200 text-xs font-semibold text-zinc-950"
           >
             Hubungkan Akun YouTube Music
           </button>
@@ -166,7 +166,7 @@ export const DetailPage: React.FC<DetailPageProps> = ({ kind, id }) => {
               type="button"
               disabled={tracks.length === 0}
               onClick={() => void enqueueBatchTracks(tracks)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-xs font-semibold text-white transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white hover:bg-zinc-200 disabled:opacity-50 text-xs font-semibold text-zinc-950 transition-colors"
             >
               <Download className="w-4 h-4" />
               Download All ({tracks.length})
@@ -198,7 +198,7 @@ export const DetailPage: React.FC<DetailPageProps> = ({ kind, id }) => {
             value={filterText}
             onChange={(e) => setFilterText(e.target.value)}
             placeholder="Filter lagu atau artis di daftar ini..."
-            className="w-full bg-zinc-900 border border-zinc-800 focus:border-rose-500/70 focus:outline-none rounded-xl pl-9 pr-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500"
+            className="w-full bg-zinc-900 border border-zinc-800 focus:border-white/35 focus:outline-none rounded-xl pl-9 pr-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500"
           />
         </div>
 

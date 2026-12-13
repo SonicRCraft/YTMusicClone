@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
@@ -29,8 +30,9 @@ from app.services import google_youtube_api
 ALLOWED_SEARCH_FILTERS = {"songs", "albums", "artists", "playlists"}
 
 _HOME_CACHE: dict[str, tuple[float, HomeFeedResponse]] = {}
+_HOME_LOCK = threading.Lock()
 _MOODS_CACHE: dict[str, Any] = {"ts": 0.0, "moods": None}
-_CACHE_TTL_SEC = 300.0
+_CACHE_TTL_SEC = 900.0
 
 INDONESIAN_MOODS: list[tuple[str, str, str]] = [
     ("Bersantai", "Chill", "chill lo-fi acoustic"),
@@ -69,7 +71,7 @@ def upgrade_thumbnail_url(url: str | None, size: int = 1000) -> str | None:
     return url
 
 
-def _pick_thumbnail(thumbnails: list[dict[str, Any]] | None, upgrade_size: int = 600) -> str | None:
+def _pick_thumbnail(thumbnails: list[dict[str, Any]] | None, upgrade_size: int = 300) -> str | None:
     if not thumbnails or not isinstance(thumbnails, list):
         return None
     best = max(thumbnails, key=lambda t: (t.get("width") or 0) * (t.get("height") or 0))
@@ -259,7 +261,7 @@ def get_album_detail(browse_id: str, user_id: str | None = None) -> AlbumDetail:
     album_title = raw.get("title") or "Untitled Album"
     album_artist = _join_artists(raw.get("artists"))
     year = str(raw.get("year")) if raw.get("year") else None
-    thumb = _pick_thumbnail(raw.get("thumbnails"), upgrade_size=1000)
+    thumb = _pick_thumbnail(raw.get("thumbnails"), upgrade_size=600)
 
     tracks: list[TrackItem] = []
     for idx, t in enumerate(raw.get("tracks") or [], start=1):
@@ -338,7 +340,7 @@ def get_playlist_detail(
 
     author_obj = raw.get("author")
     author = author_obj.get("name") if isinstance(author_obj, dict) else author_obj
-    thumb = _pick_thumbnail(raw.get("thumbnails"), upgrade_size=1000)
+    thumb = _pick_thumbnail(raw.get("thumbnails"), upgrade_size=600)
 
     tracks: list[TrackItem] = []
     for idx, t in enumerate(raw.get("tracks") or [], start=1):
@@ -369,7 +371,7 @@ def get_artist_detail(channel_id: str, user_id: str | None = None) -> ArtistDeta
     raw = ytm.get_artist(channel_id)
 
     artist_name = raw.get("name") or "Unknown Artist"
-    thumb = _pick_thumbnail(raw.get("thumbnails"), upgrade_size=1000)
+    thumb = _pick_thumbnail(raw.get("thumbnails"), upgrade_size=600)
 
     top_songs: list[TrackItem] = []
     songs_section = raw.get("songs") or {}
@@ -958,34 +960,46 @@ def get_home_feed(
     ):
         resp = _build_google_oauth_home(moods, downloaded_ids, user=user)
     else:
-        pub_ytm = _get_public_ytm()
-        try:
-            raw_home = pub_ytm.get_home(limit=6)
-        except Exception:
-            raw_home = []
-        dl_initial = _downloaded_tracks_list(limit=8, user_id=user_id)
-        listen_again, quick_picks, forgotten, shelves = _parse_home_sections_into_feed(
-            raw_home if isinstance(raw_home, list) else [],
-            downloaded_ids=downloaded_ids,
-            initial_listen=dl_initial,
-        )
-        if len(listen_again) < 8:
-            for tr in quick_picks:
-                if tr.video_id not in {t.video_id for t in listen_again}:
-                    listen_again.append(tr)
-                    if len(listen_again) >= 10:
-                        break
-        resp = HomeFeedResponse(
-            personalized_source="guest",
-            moods=moods,
-            listen_again=listen_again[:14],
-            quick_picks=quick_picks[:24],
-            forgotten_favorites=forgotten[:12],
-            shelves=shelves[:6],
-        )
+        with _HOME_LOCK:
+            cached_again = _HOME_CACHE.get(cache_key)
+            if not force_refresh and cached_again is not None and (time.monotonic() - cached_again[0]) < _CACHE_TTL_SEC:
+                return _refresh_downloaded_flags(cached_again[1], downloaded_ids)
+            pub_ytm = _get_public_ytm()
+            try:
+                raw_home = pub_ytm.get_home(limit=3)
+            except Exception:
+                raw_home = []
+            dl_initial = _downloaded_tracks_list(limit=8, user_id=user_id)
+            listen_again, quick_picks, forgotten, shelves = _parse_home_sections_into_feed(
+                raw_home if isinstance(raw_home, list) else [],
+                downloaded_ids=downloaded_ids,
+                initial_listen=dl_initial,
+            )
+            if len(listen_again) < 8:
+                for tr in quick_picks:
+                    if tr.video_id not in {t.video_id for t in listen_again}:
+                        listen_again.append(tr)
+                        if len(listen_again) >= 10:
+                            break
+            resp = HomeFeedResponse(
+                personalized_source="guest",
+                moods=moods,
+                listen_again=listen_again[:12],
+                quick_picks=quick_picks[:16],
+                forgotten_favorites=forgotten[:10],
+                shelves=shelves[:4],
+            )
 
-    _HOME_CACHE[cache_key] = (now, resp)
+    _HOME_CACHE[cache_key] = (time.monotonic(), resp)
     return resp
+
+
+def warm_guest_home_cache() -> None:
+    """Pre-warm the guest home cache in the background on startup."""
+    try:
+        get_home_feed(force_refresh=False, user=None)
+    except Exception:
+        pass
 
 
 def get_mood_feed(label: str, params: str | None = None, query: str | None = None) -> MoodFeedResponse:

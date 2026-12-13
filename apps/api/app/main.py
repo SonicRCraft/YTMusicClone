@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
@@ -10,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from app.api import auth, downloads, library, preview, search, settings
 from app.core.config import WEB_DIST_DIR, ensure_directories, ensure_ffmpeg
 from app.core.database import init_db
+from app.services import ytmusic_service
 from app.services.download_manager import download_manager
 
 
@@ -19,6 +21,7 @@ async def lifespan(_app: FastAPI):
     init_db()
     ensure_ffmpeg()
     await download_manager.start()
+    asyncio.create_task(asyncio.to_thread(ytmusic_service.warm_guest_home_cache))
     try:
         yield
     finally:

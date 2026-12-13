@@ -328,7 +328,7 @@ export const BackgroundAudioPlayer: React.FC = () => {
           {/* Thin top progress indicator on mobile */}
           <div className="md:hidden absolute -top-2 left-0 right-0 h-0.5 bg-white/10 overflow-hidden rounded-full">
             <div
-              className="h-full bg-gradient-to-r from-violet-500 via-fuchsia-500 to-cyan-400 transition-all duration-300"
+              className="h-full bg-amber-400 transition-all duration-300"
               style={{ width: `${duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0}%` }}
             />
           </div>
@@ -417,7 +417,7 @@ export const BackgroundAudioPlayer: React.FC = () => {
                 if (audioRef.current) audioRef.current.currentTime = val;
                 setCurrentTime(val);
               }}
-              className="flex-1 h-1 accent-violet-500 cursor-pointer"
+              className="flex-1 h-1 accent-white cursor-pointer"
               aria-label="Seek audio"
             />
             <span className="text-[10px] text-zinc-500 tabular-nums w-8">{formatClock(duration)}</span>
@@ -437,7 +437,7 @@ export const BackgroundAudioPlayer: React.FC = () => {
               title={isSavedOffline ? "Tersimpan Offline di Perangkat" : "Simpan ke Offline Perangkat"}
             >
               {isSavingOffline ? (
-                <Loader2 className="w-4 h-4 animate-spin text-violet-400" />
+                <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
               ) : isSavedOffline ? (
                 <Check className="w-4 h-4" />
               ) : (
@@ -449,7 +449,7 @@ export const BackgroundAudioPlayer: React.FC = () => {
               type="button"
               onClick={toggleAutoPlay}
               className={`hidden sm:inline-flex items-center gap-1 px-1.5 py-1 rounded-lg text-[10px] font-semibold transition-colors ${
-                autoPlay ? "text-violet-400 bg-white/10" : "text-zinc-500 hover:text-zinc-300 hover:bg-white/10"
+                autoPlay ? "text-amber-400 bg-white/10" : "text-zinc-500 hover:text-zinc-300 hover:bg-white/10"
               }`}
               title={autoPlay ? "Putar Otomatis (AutoPlay) Aktif" : "Putar Otomatis (AutoPlay) Nonaktif"}
             >
@@ -461,7 +461,7 @@ export const BackgroundAudioPlayer: React.FC = () => {
               type="button"
               onClick={toggleShuffle}
               className={`hidden sm:inline-flex p-1.5 rounded-lg transition-colors ${
-                shuffle ? "text-violet-400 bg-white/10" : "text-zinc-400 hover:text-white hover:bg-white/10"
+                shuffle ? "text-amber-400 bg-white/10" : "text-zinc-400 hover:text-white hover:bg-white/10"
               }`}
               title="Acak (Shuffle)"
             >
@@ -472,7 +472,7 @@ export const BackgroundAudioPlayer: React.FC = () => {
               type="button"
               onClick={cycleRepeatMode}
               className={`hidden sm:inline-flex p-1.5 rounded-lg transition-colors ${
-                repeatMode !== "off" ? "text-violet-400 bg-white/10" : "text-zinc-400 hover:text-white hover:bg-white/10"
+                repeatMode !== "off" ? "text-amber-400 bg-white/10" : "text-zinc-400 hover:text-white hover:bg-white/10"
               }`}
               title={`Ulangi (${repeatMode})`}
             >

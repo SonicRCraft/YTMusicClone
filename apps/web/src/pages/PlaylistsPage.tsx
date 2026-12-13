@@ -14,6 +14,11 @@ export const PlaylistsPage: React.FC = () => {
   const [showCreateForm, setShowCreateForm] = useState(false);
 
   const loadPlaylists = () => {
+    if (authStatus && !authStatus.connected) {
+      setLoading(false);
+      setError("Silakan masuk untuk melihat dan membuat koleksi playlist pribadi Anda.");
+      return;
+    }
     setLoading(true);
     setError(null);
     api
@@ -24,8 +29,11 @@ export const PlaylistsPage: React.FC = () => {
   };
 
   useEffect(() => {
-    loadPlaylists();
-  }, [authStatus?.connected]);
+    if (authStatus !== null) {
+      loadPlaylists();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authStatus?.connected, authStatus?.user_id]);
 
   const handleCreatePlaylist = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -59,7 +67,7 @@ export const PlaylistsPage: React.FC = () => {
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center py-24 text-zinc-400 gap-3">
-        <Loader2 className="w-7 h-7 animate-spin text-rose-500" />
+        <Loader2 className="w-7 h-7 animate-spin text-zinc-300" />
         <span className="text-sm">Memuat playlist akun Anda...</span>
       </div>
     );
@@ -68,7 +76,7 @@ export const PlaylistsPage: React.FC = () => {
   if (error) {
     return (
       <div className="max-w-lg mx-auto py-16 text-center space-y-4">
-        <div className="w-12 h-12 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center mx-auto text-rose-400">
+        <div className="w-12 h-12 rounded-2xl bg-[#121215] border border-white/10 flex items-center justify-center mx-auto text-zinc-300">
           <Lock className="w-5 h-5" />
         </div>
         <div className="text-sm text-zinc-300">{error}</div>
@@ -76,7 +84,7 @@ export const PlaylistsPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setAuthModalOpen(true)}
-            className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white"
+            className="px-4 py-2 rounded-lg bg-white hover:bg-zinc-200 text-xs font-semibold text-zinc-950"
           >
             Masuk / Daftar Akun
           </button>
@@ -97,7 +105,7 @@ export const PlaylistsPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setShowCreateForm((v) => !v)}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white transition-colors"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-zinc-200 text-xs font-semibold text-zinc-950 transition-colors"
         >
           <Plus className="w-4 h-4" />
           Buat Playlist
@@ -107,7 +115,7 @@ export const PlaylistsPage: React.FC = () => {
       {showCreateForm && (
         <form
           onSubmit={(e) => void handleCreatePlaylist(e)}
-          className="flex flex-col sm:flex-row gap-2 rounded-2xl bg-zinc-900/70 border border-zinc-800 p-4"
+          className="flex flex-col sm:flex-row gap-2 rounded-xl bg-[#121215] border border-white/[0.08] p-4"
         >
           <input
             type="text"
@@ -115,12 +123,12 @@ export const PlaylistsPage: React.FC = () => {
             value={newTitle}
             onChange={(e) => setNewTitle(e.target.value)}
             placeholder="Nama playlist baru (mis. Favorit Kerja, Malam Santai)..."
-            className="flex-1 rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-rose-500"
+            className="flex-1 rounded-lg bg-[#0a0a0c] border border-white/10 px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-white/35"
           />
           <button
             type="submit"
             disabled={creating}
-            className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-xs font-semibold text-white shrink-0"
+            className="px-4 py-2 rounded-xl bg-white hover:bg-zinc-200 disabled:opacity-50 text-xs font-semibold text-zinc-950 shrink-0"
           >
             {creating ? "Menyimpan..." : "Simpan"}
           </button>

@@ -40,7 +40,7 @@ export const SettingsPage: React.FC = () => {
       <div className="max-w-xl space-y-5 py-6">
         <div className="rounded-2xl bg-zinc-900/60 border border-zinc-800 p-5 space-y-3">
           <div className="flex items-center gap-2 text-sm font-semibold text-white">
-            <Server className="w-4 h-4 text-rose-500" />
+            <Server className="w-4 h-4 text-amber-400" />
             <span>Koneksi Server (Untuk Aplikasi Android / iOS)</span>
           </div>
           <p className="text-xs text-zinc-400">
@@ -57,14 +57,14 @@ export const SettingsPage: React.FC = () => {
             <button
               type="button"
               onClick={handleSaveServerUrl}
-              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white"
+              className="px-4 py-2 rounded-xl bg-white hover:bg-zinc-200 text-xs font-semibold text-zinc-950"
             >
               Simpan
             </button>
           </div>
         </div>
         <div className="flex items-center justify-center py-8 text-zinc-400 gap-2 text-xs">
-          <Loader2 className="w-4 h-4 animate-spin text-rose-500" />
+          <Loader2 className="w-4 h-4 animate-spin text-zinc-300" />
           <span>Menghubungkan ke server...</span>
         </div>
       </div>
@@ -105,7 +105,7 @@ export const SettingsPage: React.FC = () => {
       {/* Account Card */}
       <div className="rounded-2xl bg-zinc-900/60 border border-zinc-800 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-rose-500/15 text-rose-400 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-white/10 text-zinc-200 flex items-center justify-center">
             <UserCheck className="w-5 h-5" />
           </div>
           <div>
@@ -176,7 +176,7 @@ export const SettingsPage: React.FC = () => {
       {/* Native Server URL Card (Mobile App) */}
       <div className="rounded-2xl bg-zinc-900/60 border border-zinc-800 p-5 space-y-3">
         <div className="flex items-center gap-2.5">
-          <Server className="w-4 h-4 text-rose-500" />
+          <Server className="w-4 h-4 text-amber-400" />
           <div className="text-sm font-semibold text-white">Koneksi Server (Untuk Aplikasi Android / iOS)</div>
         </div>
         <p className="text-xs text-zinc-400">
@@ -325,7 +325,7 @@ export const SettingsPage: React.FC = () => {
               type="checkbox"
               checked={form.skip_duplicates}
               onChange={(e) => setForm({ ...form, skip_duplicates: e.target.checked })}
-              className="w-4 h-4 accent-rose-600 rounded"
+              className="w-4 h-4 accent-white rounded"
             />
             Lewati otomatis lagu yang sudah pernah diunduh saat menjalankan Download All
           </label>
@@ -335,7 +335,7 @@ export const SettingsPage: React.FC = () => {
               type="checkbox"
               checked={form.embed_lyrics}
               onChange={(e) => setForm({ ...form, embed_lyrics: e.target.checked })}
-              className="w-4 h-4 accent-rose-600 rounded"
+              className="w-4 h-4 accent-white rounded"
             />
             Sematkan lirik ke metadata file audio jika tersedia di YouTube Music
           </label>
@@ -344,7 +344,7 @@ export const SettingsPage: React.FC = () => {
         <button
           type="submit"
           disabled={saving}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-xs font-semibold text-white transition-colors"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white hover:bg-zinc-200 disabled:opacity-50 text-xs font-semibold text-zinc-950 transition-colors"
         >
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
           Simpan Pengaturan
@@ -356,7 +356,7 @@ export const SettingsPage: React.FC = () => {
           <div className="rounded-2xl bg-zinc-900/60 border border-zinc-800 p-4 space-y-3 text-xs">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-semibold text-zinc-100">
-                <Database className="w-4 h-4 text-rose-500" />
+                <Database className="w-4 h-4 text-amber-400" />
                 <span>MinIO Object Storage</span>
               </div>
               {health.minio_connected ? (
@@ -400,7 +400,7 @@ export const SettingsPage: React.FC = () => {
 
           <div className="rounded-2xl bg-zinc-900/40 border border-zinc-800/80 p-4 space-y-2 text-xs text-zinc-400">
             <div className="flex items-center gap-2 font-semibold text-zinc-200">
-              <Cpu className="w-4 h-4 text-rose-500" />
+              <Cpu className="w-4 h-4 text-amber-400" />
               Diagnostik Sistem
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">

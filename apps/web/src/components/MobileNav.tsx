@@ -24,7 +24,7 @@ export const MobileNav: React.FC = () => {
   void Heart;
 
   return (
-    <nav className="md:hidden border-t border-white/10 bg-[#0b0d18] grid grid-cols-5 pb-[env(safe-area-inset-bottom)]">
+    <nav className="md:hidden border-t border-white/[0.08] bg-[#0e0e11] grid grid-cols-5 pb-[env(safe-area-inset-bottom)]">
       {items.map((item) => {
         const Icon = item.icon;
         return (
@@ -33,16 +33,16 @@ export const MobileNav: React.FC = () => {
             type="button"
             onClick={() => navigate({ name: item.id })}
             className={`relative flex flex-col items-center justify-center py-2 text-[10px] font-medium transition-colors ${
-              item.active ? "text-violet-300" : "text-zinc-400 hover:text-zinc-200"
+              item.active ? "text-white" : "text-zinc-500 hover:text-zinc-300"
             }`}
           >
             {item.active ? (
-              <span className="absolute top-0 w-8 h-0.5 rounded-full bg-gradient-to-r from-violet-400 to-cyan-400" />
+              <span className="absolute top-0 w-6 h-0.5 rounded-full bg-amber-400" />
             ) : null}
             <div className="relative">
-              <Icon className="w-4 h-4" />
+              <Icon className={`w-4 h-4 ${item.active ? "text-amber-400" : ""}`} />
               {item.badge ? (
-                <span className="absolute -top-1.5 -right-2.5 px-1 min-w-[14px] h-[14px] rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-[9px] flex items-center justify-center">
+                <span className="absolute -top-1.5 -right-2.5 px-1 min-w-[14px] h-[14px] rounded-full bg-amber-500 text-zinc-950 font-bold text-[9px] flex items-center justify-center">
                   {item.badge}
                 </span>
               ) : null}

@@ -50,25 +50,23 @@ export const Sidebar: React.FC = () => {
   ] as const;
 
   return (
-    <aside className="w-64 shrink-0 bg-[#0a0c16] border-r border-white/[0.08] flex flex-col justify-between hidden md:flex">
+    <aside className="w-60 shrink-0 bg-[#0e0e11] border-r border-white/[0.07] flex flex-col justify-between hidden md:flex">
       <div>
         <button
           type="button"
           onClick={() => navigate({ name: "home" })}
-          className="w-full px-5 py-5 flex items-center gap-3 border-b border-white/[0.08] text-left hover:bg-white/[0.02] transition-colors"
+          className="w-full px-5 py-4 flex items-center gap-3 border-b border-white/[0.07] text-left hover:bg-white/[0.02] transition-colors"
         >
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-violet-500 via-fuchsia-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-violet-600/30 shrink-0">
-            <Disc3 className="w-5 h-5 text-white" />
+          <div className="w-8 h-8 rounded-lg bg-white text-zinc-950 flex items-center justify-center shrink-0">
+            <Disc3 className="w-4 h-4" />
           </div>
           <div>
-            <div className="font-extrabold text-base tracking-tight bg-gradient-to-r from-white via-violet-100 to-cyan-200 bg-clip-text text-transparent">
-              AuraMusic
-            </div>
-            <div className="text-[11px] text-zinc-400">Personal Cloud Audio</div>
+            <div className="font-semibold text-sm tracking-tight text-white">Nada</div>
+            <div className="text-[11px] text-zinc-500">Personal Audio</div>
           </div>
         </button>
 
-        <nav className="p-3 space-y-1">
+        <nav className="p-3 space-y-0.5">
           {navItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -76,18 +74,18 @@ export const Sidebar: React.FC = () => {
                 key={item.id}
                 type="button"
                 onClick={() => navigate({ name: item.id })}
-                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                   item.active
-                    ? "bg-gradient-to-r from-violet-500/20 via-fuchsia-500/15 to-transparent text-white border border-violet-400/25 shadow-sm"
-                    : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05] border border-transparent"
+                    ? "bg-white/[0.09] text-white"
+                    : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]"
                 }`}
               >
                 <span className="flex items-center gap-3">
-                  <Icon className={`w-4 h-4 ${item.active ? "text-violet-300" : ""}`} />
+                  <Icon className={`w-4 h-4 ${item.active ? "text-amber-400" : ""}`} />
                   {item.label}
                 </span>
                 {"badge" in item && item.badge ? (
-                  <span className="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-violet-500/20 text-violet-200 border border-violet-400/30">
+                  <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded-md bg-white/10 text-zinc-200">
                     {item.badge}
                   </span>
                 ) : null}
@@ -97,18 +95,18 @@ export const Sidebar: React.FC = () => {
         </nav>
       </div>
 
-      <div className="p-3 border-t border-white/[0.08] space-y-2.5">
+      <div className="p-3 border-t border-white/[0.07] space-y-2.5">
         <button
           type="button"
           onClick={() => setMobileModalOpen(true)}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-xs font-medium text-zinc-200 transition-colors"
+          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-xs font-medium text-zinc-300 transition-colors"
         >
-          <Smartphone className="w-3.5 h-3.5 text-violet-400" />
-          Install di HP (iOS / Android)
+          <Smartphone className="w-3.5 h-3.5 text-zinc-400" />
+          Install di HP
         </button>
 
         {authStatus?.connected ? (
-          <div className="rounded-xl bg-white/[0.05] border border-white/10 p-3 space-y-2.5">
+          <div className="rounded-xl bg-[#121215] border border-white/[0.08] p-3 space-y-2.5">
             <div className="flex items-center gap-2.5">
               {authStatus.avatar_url && !avatarFailed ? (
                 <img
@@ -119,7 +117,7 @@ export const Sidebar: React.FC = () => {
                   className="w-8 h-8 rounded-full object-cover border border-white/15 shrink-0"
                 />
               ) : (
-                <div className="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-full bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
                   <UserCheck className="w-4 h-4" />
                 </div>
               )}
@@ -127,32 +125,32 @@ export const Sidebar: React.FC = () => {
                 <div className="text-xs font-semibold text-white truncate">
                   {authStatus.account_name || "Akun Terhubung"}
                 </div>
-                <div className="text-[11px] text-emerald-400 flex items-center gap-1">
+                <div className="text-[11px] text-zinc-400 flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                  {authStatus.auth_method === "google" ? "Akun Google" : "Akun Email"}
+                  {authStatus.auth_method === "google" ? "Google" : "Email"}
                 </div>
               </div>
             </div>
             <button
               type="button"
               onClick={() => setAuthModalOpen(true)}
-              className="w-full text-xs py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-zinc-200 transition-colors"
+              className="w-full text-xs py-1.5 rounded-lg bg-white/[0.07] hover:bg-white/[0.12] text-zinc-200 transition-colors"
             >
-              Kelola Koneksi Akun
+              Kelola Akun
             </button>
           </div>
         ) : (
-          <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3 space-y-2.5">
-            <div className="flex items-center gap-2 text-xs text-zinc-300">
-              <LogIn className="w-4 h-4 text-zinc-400 shrink-0" />
-              <span>Mode Guest (Belum Login)</span>
+          <div className="rounded-xl bg-[#121215] border border-white/[0.08] p-3 space-y-2.5">
+            <div className="flex items-center gap-2 text-xs text-zinc-400">
+              <LogIn className="w-3.5 h-3.5 shrink-0" />
+              <span>Mode Guest</span>
             </div>
             <button
               type="button"
               onClick={() => setAuthModalOpen(true)}
-              className="w-full text-xs font-semibold py-2 rounded-lg bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 text-white transition-all shadow-lg shadow-violet-600/20"
+              className="w-full text-xs font-semibold py-2 rounded-lg bg-white hover:bg-zinc-200 text-zinc-950 transition-colors"
             >
-              Masuk / Daftar Akun
+              Masuk / Daftar
             </button>
           </div>
         )}

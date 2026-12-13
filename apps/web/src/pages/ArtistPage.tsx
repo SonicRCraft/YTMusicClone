@@ -38,7 +38,7 @@ export const ArtistPage: React.FC<ArtistPageProps> = ({ channelId }) => {
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center py-24 text-zinc-400 gap-3">
-        <Loader2 className="w-7 h-7 animate-spin text-rose-500" />
+        <Loader2 className="w-7 h-7 animate-spin text-zinc-300" />
         <span className="text-sm">Memuat profil artis...</span>
       </div>
     );
@@ -79,7 +79,7 @@ export const ArtistPage: React.FC<ArtistPageProps> = ({ channelId }) => {
       {artist.top_songs.length > 0 && (
         <section className="space-y-2.5">
           <div className="flex items-center gap-2 text-sm font-semibold text-white">
-            <Music2 className="w-4 h-4 text-rose-500" />
+            <Music2 className="w-4 h-4 text-amber-400" />
             <span>Top Songs</span>
           </div>
           <div className="space-y-1">
@@ -98,7 +98,7 @@ export const ArtistPage: React.FC<ArtistPageProps> = ({ channelId }) => {
           group.items.length > 0 && (
             <section key={group.title} className="space-y-3">
               <div className="flex items-center gap-2 text-sm font-semibold text-white">
-                <Disc className="w-4 h-4 text-rose-500" />
+                <Disc className="w-4 h-4 text-amber-400" />
                 <span>{group.title}</span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
