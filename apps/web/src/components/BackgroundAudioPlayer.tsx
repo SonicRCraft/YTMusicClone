@@ -38,6 +38,9 @@ export const BackgroundAudioPlayer: React.FC = () => {
     toggleShuffle,
     autoPlay,
     toggleAutoPlay,
+    dataSaver,
+    isOnline,
+    pushToast,
     repeatMode,
     cycleRepeatMode,
     volume,
@@ -56,9 +59,12 @@ export const BackgroundAudioPlayer: React.FC = () => {
 
   const audioRef = useRef<HTMLAudioElement>(null);
   const objectUrlRef = useRef<string | null>(null);
+  const lastSecRef = useRef<number>(-1);
+  const lastPosSyncRef = useRef<number>(0);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [playingFromOffline, setPlayingFromOffline] = useState(false);
+  const [isBuffering, setIsBuffering] = useState(false);
 
   const isSavedOffline = currentTrack ? offlineVideoIds.has(currentTrack.video_id) : false;
   const isSavingOffline = currentTrack ? savingOfflineIds.has(currentTrack.video_id) : false;
@@ -98,8 +104,9 @@ export const BackgroundAudioPlayer: React.FC = () => {
         return;
       }
 
+      const qualityMode = dataSaver ? "eco" : "high";
       const trackKey = `${currentTrack.video_id}:${currentTrack.download_id ?? ""}:${
-        isSavedOffline ? "offline" : "net"
+        isSavedOffline ? "offline" : qualityMode
       }`;
 
       if (audio.getAttribute("data-track-key") !== trackKey) {
@@ -125,20 +132,34 @@ export const BackgroundAudioPlayer: React.FC = () => {
         if (cancelled) return;
 
         if (!resolvedSrc) {
+          if (!isOnline) {
+            audio.pause();
+            audio.removeAttribute("src");
+            audio.removeAttribute("data-track-key");
+            setIsBuffering(false);
+            setIsPlaying(false);
+            pushToast("info", `"${currentTrack.title}" belum tersimpan di Musik Offline.`);
+            return;
+          }
           resolvedSrc = currentTrack.download_id
             ? apiUrl(`/api/downloads/${encodeURIComponent(currentTrack.download_id)}/stream`)
-            : apiUrl(`/api/preview/${encodeURIComponent(currentTrack.video_id)}`);
+            : apiUrl(`/api/preview/${encodeURIComponent(currentTrack.video_id)}?quality=${qualityMode}`);
         }
 
         setPlayingFromOffline(fromOffline);
+        setIsBuffering(!fromOffline);
         audio.setAttribute("data-track-key", trackKey);
         audio.src = resolvedSrc;
+        lastSecRef.current = 0;
         setCurrentTime(0);
         setDuration(0);
       }
 
       if (isPlaying) {
-        void audio.play().catch(() => setIsPlaying(false));
+        void audio.play().catch(() => {
+          setIsBuffering(false);
+          setIsPlaying(false);
+        });
       } else {
         audio.pause();
       }
@@ -148,7 +169,7 @@ export const BackgroundAudioPlayer: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [currentTrack, isPlaying, isSavedOffline, setIsPlaying]);
+  }, [currentTrack, dataSaver, isOnline, isPlaying, isSavedOffline, pushToast, setIsPlaying]);
 
   useEffect(() => {
     return () => {
@@ -266,33 +287,59 @@ export const BackgroundAudioPlayer: React.FC = () => {
       <audio
         ref={audioRef}
         playsInline
-        preload="metadata"
+        preload="auto"
+        onLoadStart={() => setIsBuffering(!playingFromOffline)}
+        onWaiting={() => setIsBuffering(true)}
+        onCanPlay={() => setIsBuffering(false)}
+        onPlaying={() => {
+          setIsBuffering(false);
+          setIsPlaying(true);
+        }}
         onPlay={() => setIsPlaying(true)}
         onPause={() => setIsPlaying(false)}
+        onError={() => setIsBuffering(false)}
         onLoadedMetadata={(e) => {
           setDuration(e.currentTarget.duration || 0);
           syncPositionState();
         }}
         onTimeUpdate={(e) => {
-          setCurrentTime(e.currentTarget.currentTime || 0);
-          if (Number.isFinite(e.currentTarget.duration)) {
-            setDuration(e.currentTarget.duration);
+          const t = e.currentTarget.currentTime || 0;
+          const whole = Math.floor(t);
+          if (whole !== lastSecRef.current) {
+            lastSecRef.current = whole;
+            setCurrentTime(t);
           }
-          syncPositionState();
+          const d = e.currentTarget.duration;
+          if (Number.isFinite(d) && d > 0 && Math.abs(d - duration) > 0.5) {
+            setDuration(d);
+          }
+          const nowMs = Date.now();
+          if (nowMs - lastPosSyncRef.current >= 2000) {
+            lastPosSyncRef.current = nowMs;
+            syncPositionState();
+          }
         }}
         onEnded={handleEnded}
         className="hidden"
       />
 
       {currentTrack ? (
-        <div className="flex items-center justify-between gap-3 w-full min-w-0">
+        <div className="relative w-full min-w-0">
+          {/* Thin top progress indicator on mobile */}
+          <div className="md:hidden absolute -top-2 left-0 right-0 h-0.5 bg-white/10 overflow-hidden rounded-full">
+            <div
+              className="h-full bg-rose-500 transition-all duration-300"
+              style={{ width: `${duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0}%` }}
+            />
+          </div>
+        <div className="flex items-center justify-between gap-2 sm:gap-3 w-full min-w-0">
           {/* Left: Transport + Track Info (clickable to open Now Playing) */}
-          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
             <div className="flex items-center gap-0.5 shrink-0">
               <button
                 type="button"
                 onClick={playPrevious}
-                className="p-1.5 rounded-lg text-zinc-300 hover:text-white hover:bg-white/10"
+                className="p-2 sm:p-1.5 rounded-lg text-zinc-300 hover:text-white hover:bg-white/10"
                 title="Lagu Sebelumnya"
               >
                 <SkipBack className="w-4 h-4" />
@@ -300,15 +347,21 @@ export const BackgroundAudioPlayer: React.FC = () => {
               <button
                 type="button"
                 onClick={togglePlay}
-                className="w-8 h-8 rounded-full bg-white text-zinc-950 hover:bg-zinc-200 flex items-center justify-center transition-colors"
+                className="w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-white text-zinc-950 hover:bg-zinc-200 flex items-center justify-center transition-colors"
                 title={isPlaying ? "Pause" : "Play"}
               >
-                {isPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current ml-0.5" />}
+                {isBuffering ? (
+                  <Loader2 className="w-4 h-4 animate-spin text-zinc-950" />
+                ) : isPlaying ? (
+                  <Pause className="w-4 h-4 fill-current" />
+                ) : (
+                  <Play className="w-4 h-4 fill-current ml-0.5" />
+                )}
               </button>
               <button
                 type="button"
                 onClick={() => void playNext()}
-                className="p-1.5 rounded-lg text-zinc-300 hover:text-white hover:bg-white/10"
+                className="p-2 sm:p-1.5 rounded-lg text-zinc-300 hover:text-white hover:bg-white/10"
                 title="Lagu Berikutnya"
               >
                 <SkipForward className="w-4 h-4" />
@@ -465,6 +518,7 @@ export const BackgroundAudioPlayer: React.FC = () => {
               <X className="w-4 h-4" />
             </button>
           </div>
+        </div>
         </div>
       ) : null}
     </>

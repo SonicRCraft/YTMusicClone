@@ -80,7 +80,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
 
   return (
     <div
-      className={`group relative flex items-center gap-3 px-3 py-2.5 rounded-xl border transition-colors ${
+      className={`group relative flex items-center gap-2 sm:gap-3 px-2 sm:px-3 py-2 sm:py-2.5 rounded-xl border transition-colors ${
         selected
           ? "bg-rose-950/20 border-rose-500/40"
           : "bg-zinc-900/40 hover:bg-zinc-900/90 border-transparent hover:border-zinc-800"

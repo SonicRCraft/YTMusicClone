@@ -232,14 +232,15 @@ async function fetchImageAsDataUrl(url: string | null | undefined): Promise<stri
 
 export async function fetchAndCacheTrackOffline(
   track: PlayableTrack,
-  downloadId?: string | null
+  downloadId?: string | null,
+  quality: "eco" | "high" = "eco"
 ): Promise<OfflineTrackMeta> {
   const effectiveDownloadId = downloadId ?? track.download_id ?? null;
   const audioUrl = effectiveDownloadId
     ? apiUrl(`/api/downloads/${encodeURIComponent(effectiveDownloadId)}/stream`)
-    : apiUrl(`/api/preview/${encodeURIComponent(track.video_id)}`);
+    : apiUrl(`/api/preview/${encodeURIComponent(track.video_id)}?quality=${quality}`);
 
-  const res = await fetch(audioUrl);
+  const res = await fetch(audioUrl, { credentials: "include" });
   if (!res.ok) {
     throw new Error(`Gagal mengunduh audio untuk offline (HTTP ${res.status}).`);
   }
@@ -247,6 +248,10 @@ export async function fetchAndCacheTrackOffline(
   const audioBlob = await res.blob();
   if (!audioBlob || audioBlob.size === 0) {
     throw new Error("File audio kosong.");
+  }
+
+  if (typeof navigator !== "undefined" && navigator.storage?.persist) {
+    void navigator.storage.persist().catch(() => undefined);
   }
 
   const [lyricsRes, thumbDataUrl] = await Promise.all([

@@ -502,3 +502,31 @@ def test_minio_only_storage_enforcement(tmp_path: Path):
         assert updated["status"] == "failed"
         assert "MinIO" in (updated["error_message"] or "")
         assert [p for p in (tmp_path / "data" / "downloads").rglob("*") if p.is_file()] == []
+
+
+def test_preview_cache_and_data_saver_quality():
+    from app.api import preview as preview_api
+
+    preview_api._STREAM_CACHE.clear()
+    calls: list[tuple[str, str]] = []
+
+    def fake_extract(video_id: str, quality: str) -> tuple[str, str]:
+        calls.append((video_id, quality))
+        return f"https://audio.example.com/{video_id}/{quality}.m4a", "audio/mp4"
+
+    with patch.object(preview_api, "_extract_stream_sync", side_effect=fake_extract):
+        with TestClient(app) as client:
+            r1 = client.post("/api/preview/abc12345/prefetch?quality=eco")
+            assert r1.status_code == 200
+            assert r1.json() == {"ok": True, "cached": True}
+
+            # Second call with same (video_id, quality) hits _STREAM_CACHE without re-extracting
+            r2 = client.post("/api/preview/abc12345/prefetch?quality=eco")
+            assert r2.status_code == 200
+            assert r2.json() == {"ok": True, "cached": True}
+            assert calls == [("abc12345", "eco")]
+
+            # Different quality resolves independently
+            r3 = client.post("/api/preview/abc12345/prefetch?quality=high")
+            assert r3.status_code == 200
+            assert calls == [("abc12345", "eco"), ("abc12345", "high")]

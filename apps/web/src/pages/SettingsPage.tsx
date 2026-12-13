@@ -12,7 +12,7 @@ const TEMPLATE_PRESETS = [
 ];
 
 export const SettingsPage: React.FC = () => {
-  const { settings, updateSettingsState, authStatus, setAuthModalOpen, setMobileModalOpen, pushToast } = useApp();
+  const { settings, updateSettingsState, authStatus, setAuthModalOpen, setMobileModalOpen, pushToast, dataSaver, toggleDataSaver } = useApp();
   const [form, setForm] = useState<SettingsModel | null>(settings);
   const [health, setHealth] = useState<SystemHealth | null>(null);
   const [saving, setSaving] = useState(false);
@@ -149,6 +149,27 @@ export const SettingsPage: React.FC = () => {
           className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-white shrink-0"
         >
           Buka QR & Panduan
+        </button>
+      </div>
+
+      {/* Data Saver Card */}
+      <div className="rounded-2xl bg-zinc-900/60 border border-zinc-800 p-5 flex items-center justify-between gap-4">
+        <div className="space-y-0.5">
+          <div className="text-sm font-semibold text-white">Mode Hemat Kuota (Streaming Online)</div>
+          <div className="text-xs text-zinc-400">
+            Memutar audio bitrate ringan (~48–64 kbps M4A) agar loading jauh lebih cepat di HP dan hemat hingga ~60% kuota.
+          </div>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={dataSaver}
+          onClick={toggleDataSaver}
+          className={`w-12 h-7 rounded-full p-1 transition-colors shrink-0 flex items-center ${
+            dataSaver ? "bg-emerald-500 justify-end" : "bg-zinc-700 justify-start"
+          }`}
+        >
+          <span className="w-5 h-5 rounded-full bg-white shadow" />
         </button>
       </div>
 

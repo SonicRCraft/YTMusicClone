@@ -24,7 +24,7 @@ export const MobileNav: React.FC = () => {
   void Heart;
 
   return (
-    <nav className="md:hidden border-t border-white/10 bg-[#030303]/95 backdrop-blur-md grid grid-cols-5 pb-[env(safe-area-inset-bottom)]">
+    <nav className="md:hidden border-t border-white/10 bg-[#030303] grid grid-cols-5 pb-[env(safe-area-inset-bottom)]">
       {items.map((item) => {
         const Icon = item.icon;
         return (

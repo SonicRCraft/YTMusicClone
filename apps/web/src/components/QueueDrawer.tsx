@@ -36,7 +36,7 @@ export const QueueDrawer: React.FC = () => {
   }
 
   return (
-    <div className="border-t border-white/10 bg-[#09090b]/95 backdrop-blur-md z-30">
+    <div className="border-t border-white/10 bg-[#09090b] md:bg-[#09090b]/95 md:backdrop-blur-md z-30">
       {isQueueExpanded && (
         <div className="max-h-80 overflow-y-auto border-b border-zinc-800 p-4 space-y-2">
           <div className="flex items-center justify-between mb-2">

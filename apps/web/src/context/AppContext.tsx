@@ -73,6 +73,8 @@ interface AppContextValue {
   toggleShuffle: () => void;
   autoPlay: boolean;
   toggleAutoPlay: () => void;
+  dataSaver: boolean;
+  toggleDataSaver: () => void;
   queueSourceLabel: string;
   isAutoQueueLoading: boolean;
   upNextMood: UpNextMoodId;
@@ -142,6 +144,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return true;
     }
   });
+  const [dataSaver, setDataSaver] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("ytm_data_saver") !== "false";
+    } catch {
+      return true;
+    }
+  });
   const [queueSourceLabel, setQueueSourceLabel] = useState("");
   const [isAutoQueueLoading, setIsAutoQueueLoading] = useState(false);
   const [upNextMood, setUpNextMood] = useState<UpNextMoodId>("all");
@@ -166,8 +175,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [searchFilter, setSearchFilter] = useState("all");
 
   const browserAutoDownloadedRef = useRef<Set<string>>(new Set());
+  const autoCachedOfflineRef = useRef<Set<string>>(new Set());
   const settingsRef = useRef<SettingsModel | null>(null);
   settingsRef.current = settings;
+  const dataSaverRef = useRef<boolean>(dataSaver);
+  dataSaverRef.current = dataSaver;
   const playerQueueRef = useRef<PlayableTrack[]>([]);
   playerQueueRef.current = playerQueue;
   const currentTrackIndexRef = useRef<number>(-1);
@@ -235,6 +247,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [refreshOfflineLibrary]);
 
   const refreshAuth = useCallback(async () => {
+    if (typeof navigator !== "undefined" && !navigator.onLine) return;
     try {
       const status = await api.getAuthStatus();
       setAuthStatus(status);
@@ -255,6 +268,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const refreshSettings = useCallback(async () => {
+    if (typeof navigator !== "undefined" && !navigator.onLine) return;
     try {
       const cfg = await api.getSettings();
       setSettings(cfg);
@@ -693,6 +707,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return next;
     });
   }, []);
+  const toggleDataSaver = useCallback(() => {
+    setDataSaver((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("ytm_data_saver", String(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
   const cycleRepeatMode = useCallback(
     () => setRepeatMode((prev) => (prev === "off" ? "all" : prev === "all" ? "one" : "off")),
     []
@@ -714,7 +739,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setSavingOfflineIds((prev) => new Set(prev).add(track.video_id));
       try {
         const resolvedDownloadId = downloadId ?? track.download_id ?? completedByVideoId.get(track.video_id)?.id ?? null;
-        await fetchAndCacheTrackOffline(track, resolvedDownloadId);
+        await fetchAndCacheTrackOffline(track, resolvedDownloadId, dataSaverRef.current ? "eco" : "high");
         await refreshOfflineLibrary();
         pushToast("success", `Disimpan untuk mode Offline: ${track.title}`);
         return true;
@@ -731,6 +756,48 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     },
     [completedByVideoId, pushToast, refreshOfflineLibrary]
   );
+
+  // Auto-cache newly completed downloads to IndexedDB so offline mode works 100% automatically
+  useEffect(() => {
+    if (!isOnline) return;
+    for (const job of downloads) {
+      if (job.status !== "completed" || autoCachedOfflineRef.current.has(job.video_id)) continue;
+      if (offlineTracks.some((t) => t.video_id === job.video_id)) {
+        autoCachedOfflineRef.current.add(job.video_id);
+        continue;
+      }
+      autoCachedOfflineRef.current.add(job.video_id);
+      void fetchAndCacheTrackOffline(
+        {
+          video_id: job.video_id,
+          title: job.title,
+          artist: job.artist,
+          album: job.album,
+          duration: job.duration,
+          thumbnail_url: job.thumbnail_url,
+          download_id: job.id,
+        },
+        job.id,
+        dataSaverRef.current ? "eco" : "high"
+      )
+        .then(() => refreshOfflineLibrary())
+        .catch(() => {
+          autoCachedOfflineRef.current.delete(job.video_id);
+        });
+      break;
+    }
+  }, [downloads, isOnline, offlineTracks, refreshOfflineLibrary]);
+
+  // Prefetch next queued track's stream URL on server for instant skip/transition
+  useEffect(() => {
+    if (!isOnline || currentTrackIndex < 0) return;
+    const next = playerQueue[currentTrackIndex + 1];
+    if (!next || next.download_id || offlineTracks.some((t) => t.video_id === next.video_id)) return;
+    const quality = dataSaver ? "eco" : "high";
+    void fetch(apiUrl(`/api/preview/${encodeURIComponent(next.video_id)}/prefetch?quality=${quality}`), {
+      method: "POST",
+    }).catch(() => undefined);
+  }, [currentTrackIndex, dataSaver, isOnline, offlineTracks, playerQueue]);
 
   const removeTrackOffline = useCallback(
     async (videoId: string) => {
@@ -892,6 +959,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     toggleShuffle,
     autoPlay,
     toggleAutoPlay,
+    dataSaver,
+    toggleDataSaver,
     queueSourceLabel,
     isAutoQueueLoading,
     upNextMood,

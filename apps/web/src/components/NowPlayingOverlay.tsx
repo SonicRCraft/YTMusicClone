@@ -47,6 +47,8 @@ export const NowPlayingOverlay: React.FC = () => {
     toggleShuffle,
     autoPlay,
     toggleAutoPlay,
+    dataSaver,
+    toggleDataSaver,
     queueSourceLabel,
     isAutoQueueLoading,
     upNextMood,
@@ -147,10 +149,10 @@ export const NowPlayingOverlay: React.FC = () => {
 
   return (
     <div className="fixed inset-0 z-40 bg-[#030303] flex flex-col overflow-hidden">
-      {/* Blurred Ambient Background */}
+      {/* Blurred Ambient Background (desktop only to keep mobile scrolling 60fps) */}
       {artwork ? (
         <div
-          className="absolute inset-0 opacity-20 blur-3xl scale-125 pointer-events-none"
+          className="hidden sm:block absolute inset-0 opacity-20 blur-3xl scale-125 pointer-events-none"
           style={{
             backgroundImage: `url("${artwork}")`,
             backgroundSize: "cover",
@@ -158,25 +160,38 @@ export const NowPlayingOverlay: React.FC = () => {
           }}
         />
       ) : null}
-      <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-[#030303]/85 to-[#030303] pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-b from-rose-950/30 via-[#030303]/90 to-[#030303] pointer-events-none" />
 
       {/* Top Header */}
-      <header className="relative z-10 px-4 sm:px-8 py-4 flex items-center justify-between border-b border-white/10">
+      <header className="relative z-10 px-3 sm:px-8 py-3 sm:py-4 flex items-center justify-between gap-2 border-b border-white/10">
         <button
           type="button"
           onClick={() => setNowPlayingOpen(false)}
-          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-xs font-medium text-white"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-xs font-medium text-white shrink-0"
         >
           <ChevronDown className="w-4 h-4" />
           Tutup
         </button>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto scrollbar-none">
+          <button
+            type="button"
+            onClick={toggleDataSaver}
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-semibold border transition-colors shrink-0 ${
+              dataSaver
+                ? "bg-sky-950/70 border-sky-500/40 text-sky-300"
+                : "bg-white/10 hover:bg-white/15 border-white/10 text-zinc-300"
+            }`}
+            title="Mode Hemat Kuota (Streaming ringan ~48-64 kbps)"
+          >
+            {dataSaver ? "Hemat Kuota" : "HD Audio"}
+          </button>
+
           <button
             type="button"
             disabled={isSavingOffline}
             onClick={() => void saveTrackOffline(currentTrack)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors shrink-0 ${
               isOfflineSaved
                 ? "bg-emerald-950/70 border-emerald-500/40 text-emerald-300"
                 : "bg-white/10 hover:bg-white/15 border-white/10 text-white"
@@ -189,7 +204,7 @@ export const NowPlayingOverlay: React.FC = () => {
             ) : (
               <CloudOff className="w-3.5 h-3.5" />
             )}
-            <span>{isOfflineSaved ? "Tersimpan Offline" : "Simpan Offline"}</span>
+            <span>{isOfflineSaved ? "Offline" : "Simpan Offline"}</span>
           </button>
 
           {isOnline && (
@@ -211,7 +226,7 @@ export const NowPlayingOverlay: React.FC = () => {
                   is_downloaded: isMinioDone,
                 })
               }
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white transition-colors"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white transition-colors shrink-0"
             >
               <Download className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">{isMinioDone ? "Unduh Ulang MinIO" : "Download ke MinIO"}</span>
@@ -221,11 +236,11 @@ export const NowPlayingOverlay: React.FC = () => {
       </header>
 
       {/* Main Split Content */}
-      <div className="relative z-10 flex-1 overflow-y-auto px-4 sm:px-8 py-6">
-        <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div className="relative z-10 flex-1 overflow-y-auto overscroll-contain px-3 sm:px-8 py-4 sm:py-6">
+        <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 items-start">
           {/* Left Panel: Cover Art & Transport */}
-          <div className="lg:col-span-5 flex flex-col items-center text-center space-y-5 lg:sticky lg:top-4">
-            <div className="w-64 h-64 sm:w-80 sm:h-80 rounded-2xl overflow-hidden bg-zinc-900 border border-white/10 shadow-2xl">
+          <div className="lg:col-span-5 flex flex-col items-center text-center space-y-4 sm:space-y-5 lg:sticky lg:top-4">
+            <div className="w-52 h-52 sm:w-72 sm:h-72 rounded-2xl overflow-hidden bg-zinc-900 border border-white/10 shadow-2xl">
               {artwork ? (
                 <img
                   src={artwork}

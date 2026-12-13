@@ -144,7 +144,7 @@ const AppShell: React.FC = () => {
             "radial-gradient(ellipse 80% 40% at 20% 0%, rgba(159, 18, 57, 0.16), transparent 60%)",
         }}
       >
-        <header className="px-3 sm:px-6 py-3 border-b border-white/10 flex items-center gap-2.5 bg-[#030303]/80 backdrop-blur-md">
+        <header className="px-2.5 sm:px-6 py-2.5 sm:py-3 border-b border-white/10 flex items-center gap-1.5 sm:gap-2.5 bg-[#030303]/90 md:backdrop-blur-md">
           <button
             type="button"
             onClick={() => setMobileNavOpen(true)}
@@ -159,7 +159,7 @@ const AppShell: React.FC = () => {
           <button
             type="button"
             onClick={() => setMobileModalOpen(true)}
-            className="p-2 sm:px-3 sm:py-2 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-zinc-200 inline-flex items-center gap-1.5 text-xs font-medium shrink-0"
+            className="hidden sm:inline-flex p-2 sm:px-3 sm:py-2 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-zinc-200 items-center gap-1.5 text-xs font-medium shrink-0"
             title="Install di iOS / Android (QR Code)"
           >
             <Smartphone className="w-4 h-4 text-rose-500" />
@@ -208,7 +208,7 @@ const AppShell: React.FC = () => {
           </div>
         )}
 
-        <main className="flex-1 overflow-y-auto px-3.5 sm:px-7 py-5">
+        <main className="flex-1 overflow-y-auto overscroll-contain px-3 sm:px-7 py-4 sm:py-5">
           <div className="max-w-7xl mx-auto">
             {route.name === "home" && <HomePage />}
             {route.name === "search" && (

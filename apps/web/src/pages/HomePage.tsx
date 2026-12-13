@@ -156,14 +156,14 @@ export const HomePage: React.FC = () => {
     tracks: TrackItem[],
     scrollRef: React.RefObject<HTMLDivElement | null>
   ) => (
-    <div ref={scrollRef} className="flex gap-4 overflow-x-auto no-scrollbar pb-1">
+    <div ref={scrollRef} className="flex gap-3 sm:gap-4 overflow-x-auto no-scrollbar snap-x snap-mandatory touch-pan-x pb-1">
       {tracks.map((track) => {
         const isCurrent = currentTrack?.video_id === track.video_id;
         const activeJob = activeJobsByVideoId.get(track.video_id);
         const isDone = track.is_downloaded || downloadedVideoIds.has(track.video_id);
 
         return (
-          <div key={track.video_id} className="w-44 sm:w-48 shrink-0 group">
+          <div key={track.video_id} className="w-36 sm:w-44 md:w-48 shrink-0 snap-start group">
             <div className="relative aspect-square rounded-xl overflow-hidden bg-zinc-900 border border-white/5 mb-2">
               {track.thumbnail_url ? (
                 <img
@@ -335,7 +335,7 @@ export const HomePage: React.FC = () => {
               {moodData.playlists.length > 0 && (
                 <section className="space-y-3">
                   <h3 className="text-lg font-bold text-white">Playlist {selectedMood.label}</h3>
-                  <div className="flex gap-4 overflow-x-auto no-scrollbar pb-1">
+                  <div className="flex gap-3 sm:gap-4 overflow-x-auto no-scrollbar snap-x snap-mandatory touch-pan-x pb-1">
                     {moodData.playlists.map((pl) => (
                       <button
                         key={pl.playlist_id}
@@ -479,7 +479,7 @@ export const HomePage: React.FC = () => {
                 ref={(el) => {
                   shelfScrollRefs.current[shelf.id] = el;
                 }}
-                className="flex gap-4 overflow-x-auto no-scrollbar pb-1"
+                className="flex gap-3 sm:gap-4 overflow-x-auto no-scrollbar snap-x snap-mandatory touch-pan-x pb-1"
               >
                 {shelf.items.map((item) => (
                   <button
