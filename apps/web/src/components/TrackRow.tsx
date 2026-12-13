@@ -9,7 +9,6 @@ import {
   Music,
   Play,
   Radio,
-  Volume2,
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import type { AudioFormat, PlayableTrack, TrackItem } from "../lib/types";
@@ -80,10 +79,10 @@ export const TrackRow: React.FC<TrackRowProps> = ({
 
   return (
     <div
-      className={`group relative flex items-center gap-2 sm:gap-3 px-2 sm:px-3 py-2 sm:py-2.5 rounded-xl border transition-colors ${
+      className={`group relative flex items-center gap-2 sm:gap-3 px-2 sm:px-3 py-2 sm:py-2.5 rounded-2xl border transition-colors ${
         selected
-          ? "bg-rose-950/20 border-rose-500/40"
-          : "bg-zinc-900/40 hover:bg-zinc-900/90 border-transparent hover:border-zinc-800"
+          ? "bg-violet-950/30 border-violet-400/40"
+          : "bg-[#101222]/65 hover:bg-[#15182d] border-white/[0.05] hover:border-violet-400/25"
       }`}
     >
       {selectable ? (
@@ -91,7 +90,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
           type="checkbox"
           checked={selected}
           onChange={onToggleSelect}
-          className="w-4 h-4 rounded border-zinc-700 bg-zinc-900 text-rose-600 focus:ring-rose-500 accent-rose-600 cursor-pointer shrink-0"
+          className="w-4 h-4 rounded border-zinc-700 bg-zinc-900 text-violet-500 focus:ring-violet-500 accent-violet-500 cursor-pointer shrink-0"
           aria-label={`Pilih ${track.title}`}
         />
       ) : null}
@@ -99,7 +98,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
       <button
         type="button"
         onClick={handlePlayClick}
-        className="relative w-11 h-11 rounded-lg overflow-hidden bg-zinc-800 shrink-0 group/cover"
+        className="relative w-11 h-11 rounded-xl overflow-hidden bg-zinc-800 shrink-0 group/cover"
         title="Putar Audio (Background Ready)"
       >
         {track.thumbnail_url ? (
@@ -115,7 +114,11 @@ export const TrackRow: React.FC<TrackRowProps> = ({
           }`}
         >
           {isCurrentTrack && isPlaying ? (
-            <Volume2 className="w-4 h-4 text-rose-400 animate-pulse" />
+            <span className="eq-bars" aria-hidden="true">
+              <span className="eq-bar" />
+              <span className="eq-bar" />
+              <span className="eq-bar" />
+            </span>
           ) : (
             <Play className="w-4 h-4 text-white fill-white" />
           )}
@@ -172,7 +175,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
 
       <div className="flex items-center gap-1.5 shrink-0">
         {activeJob ? (
-          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-zinc-800 text-xs font-medium text-rose-300 min-w-[92px] justify-center">
+          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#161932] border border-violet-400/30 text-xs font-medium text-violet-300 min-w-[92px] justify-center">
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
             <span>
               {activeJob.status === "queued"
@@ -190,10 +193,10 @@ export const TrackRow: React.FC<TrackRowProps> = ({
           <button
             type="button"
             onClick={() => void enqueueTrack(track)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${
               isDownloaded
-                ? "bg-zinc-800 hover:bg-zinc-700 text-zinc-200"
-                : "bg-rose-600 hover:bg-rose-500 text-white"
+                ? "bg-white/10 hover:bg-white/15 text-zinc-200 border border-white/10"
+                : "bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 text-white shadow-md shadow-violet-600/20"
             }`}
             title={isDownloaded ? "Unduh ulang" : "Download Audio (1-Klik)"}
           >
@@ -250,7 +253,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
                   }}
                   className="w-full flex items-center gap-2 text-left px-3 py-2 text-xs text-zinc-200 hover:bg-zinc-800 transition-colors border-b border-zinc-800"
                 >
-                  <Radio className="w-3.5 h-3.5 text-rose-400" />
+                  <Radio className="w-3.5 h-3.5 text-violet-400" />
                   Mulai Radio Lagu Serupa
                 </button>
                 <div className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">

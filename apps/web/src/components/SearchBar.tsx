@@ -71,7 +71,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({ onSubmitSearch }) => {
   return (
     <div ref={containerRef} className="relative flex-1 max-w-2xl">
       <form onSubmit={handleSubmit} className="relative flex items-center">
-        <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 pointer-events-none" />
+        <Search className="w-4 h-4 text-violet-400/80 absolute left-4 pointer-events-none" />
         <input
           ref={inputRef}
           type="text"
@@ -82,7 +82,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({ onSubmitSearch }) => {
             setOpen(true);
           }}
           placeholder="Cari lagu, artis, album, atau playlist... (tekan /)"
-          className="w-full bg-zinc-900 border border-zinc-800 focus:border-rose-500/70 focus:outline-none rounded-xl pl-10 pr-10 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 transition-colors"
+          className="w-full bg-[#111425] border border-white/10 focus:border-violet-400/70 focus:outline-none rounded-full pl-10 pr-10 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 transition-colors"
         />
         {searchQuery ? (
           <button
@@ -92,7 +92,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({ onSubmitSearch }) => {
               setSuggestions([]);
               inputRef.current?.focus();
             }}
-            className="absolute right-3 text-zinc-400 hover:text-zinc-100"
+            className="absolute right-3.5 text-zinc-400 hover:text-zinc-100"
             aria-label="Hapus pencarian"
           >
             <X className="w-4 h-4" />
@@ -101,7 +101,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({ onSubmitSearch }) => {
       </form>
 
       {open && suggestions.length > 0 && (
-        <div className="absolute left-0 right-0 mt-1.5 bg-zinc-900 border border-zinc-800 rounded-xl shadow-2xl overflow-hidden z-40">
+        <div className="absolute left-0 right-0 mt-1.5 bg-[#111425] border border-white/10 rounded-2xl shadow-2xl overflow-hidden z-40">
           {suggestions.map((item) => (
             <button
               key={item}

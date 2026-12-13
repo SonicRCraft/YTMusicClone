@@ -65,16 +65,18 @@ const AppShell: React.FC = () => {
   };
 
   return (
-    <div className="h-[100dvh] flex bg-[#030303] text-zinc-100 overflow-hidden">
+    <div className="h-[100dvh] flex bg-[#07080f] text-zinc-100 overflow-hidden">
       <Sidebar />
 
       {/* Mobile Drawer */}
       {mobileNavOpen && (
         <div className="fixed inset-0 z-50 bg-black/75 md:hidden flex">
-          <div className="w-64 bg-[#030303] border-r border-white/10 px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)] flex flex-col justify-between">
+          <div className="w-64 bg-[#0b0d18] border-r border-white/10 px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)] flex flex-col justify-between">
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-white">YTMusic Downloader</span>
+                <span className="font-bold bg-gradient-to-r from-violet-300 via-fuchsia-200 to-cyan-300 bg-clip-text text-transparent">
+                  AuraMusic
+                </span>
                 <button type="button" onClick={() => setMobileNavOpen(false)} className="text-zinc-400">
                   <X className="w-5 h-5" />
                 </button>
@@ -100,7 +102,7 @@ const AppShell: React.FC = () => {
                       }}
                       className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-zinc-200 hover:bg-white/10"
                     >
-                      <Icon className="w-4 h-4 text-rose-500" />
+                      <Icon className="w-4 h-4 text-violet-400" />
                       {item.label}
                     </button>
                   );
@@ -117,7 +119,7 @@ const AppShell: React.FC = () => {
                 }}
                 className="w-full py-2 rounded-xl bg-white/10 border border-white/10 text-xs font-medium text-zinc-200 flex items-center justify-center gap-2"
               >
-                <Smartphone className="w-3.5 h-3.5 text-rose-500" />
+                <Smartphone className="w-3.5 h-3.5 text-violet-400" />
                 Install di HP (iOS / Android)
               </button>
               <button
@@ -126,9 +128,9 @@ const AppShell: React.FC = () => {
                   setMobileNavOpen(false);
                   setAuthModalOpen(true);
                 }}
-                className="w-full py-2.5 rounded-xl bg-rose-600 text-xs font-semibold text-white"
+                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 text-xs font-semibold text-white shadow-lg shadow-violet-600/20"
               >
-                {authStatus?.connected ? "Kelola Akun Google/YTM" : "Login dengan Google / YTM"}
+                {authStatus?.connected ? "Kelola Akun" : "Login / Daftar"}
               </button>
             </div>
           </div>
@@ -141,10 +143,10 @@ const AppShell: React.FC = () => {
         className="flex-1 flex flex-col min-w-0 overflow-hidden"
         style={{
           backgroundImage:
-            "radial-gradient(ellipse 80% 40% at 20% 0%, rgba(159, 18, 57, 0.16), transparent 60%)",
+            "radial-gradient(ellipse 75% 42% at 15% 0%, rgba(124, 58, 237, 0.22), transparent 60%), radial-gradient(ellipse 55% 35% at 85% 0%, rgba(6, 182, 212, 0.14), transparent 55%)",
         }}
       >
-        <header className="px-2.5 sm:px-6 pt-[calc(env(safe-area-inset-top)+0.625rem)] pb-2.5 sm:py-3 border-b border-white/10 flex items-center gap-1.5 sm:gap-2.5 bg-[#030303]/90 md:backdrop-blur-md">
+        <header className="px-2.5 sm:px-6 pt-[calc(env(safe-area-inset-top)+0.625rem)] pb-2.5 sm:py-3 border-b border-white/[0.08] flex items-center gap-1.5 sm:gap-2.5 bg-[#07080f]/90 md:backdrop-blur-md">
           <button
             type="button"
             onClick={() => setMobileNavOpen(true)}
@@ -159,10 +161,10 @@ const AppShell: React.FC = () => {
           <button
             type="button"
             onClick={() => setMobileModalOpen(true)}
-            className="hidden sm:inline-flex p-2 sm:px-3 sm:py-2 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-zinc-200 items-center gap-1.5 text-xs font-medium shrink-0"
+            className="hidden sm:inline-flex p-2 sm:px-3 sm:py-2 rounded-full bg-white/[0.06] hover:bg-white/10 border border-white/10 text-zinc-200 items-center gap-1.5 text-xs font-medium shrink-0"
             title="Install di iOS / Android (QR Code)"
           >
-            <Smartphone className="w-4 h-4 text-rose-500" />
+            <Smartphone className="w-4 h-4 text-violet-400" />
             <span className="hidden lg:inline">Install HP</span>
           </button>
 

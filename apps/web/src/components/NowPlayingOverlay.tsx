@@ -150,7 +150,7 @@ export const NowPlayingOverlay: React.FC = () => {
   if (!isNowPlayingOpen || !currentTrack) return null;
 
   return (
-    <div className="fixed inset-0 z-40 bg-[#030303] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-40 bg-[#07080f] flex flex-col overflow-hidden">
       {/* Blurred Ambient Background (desktop only to keep mobile scrolling 60fps) */}
       {artwork ? (
         <div
@@ -162,7 +162,7 @@ export const NowPlayingOverlay: React.FC = () => {
           }}
         />
       ) : null}
-      <div className="absolute inset-0 bg-gradient-to-b from-rose-950/30 via-[#030303]/90 to-[#030303] pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-b from-violet-950/35 via-[#07080f]/90 to-[#07080f] pointer-events-none" />
 
       {/* Top Header */}
       <header className="relative z-10 px-3 sm:px-8 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-3 sm:py-4 flex items-center justify-between gap-2 border-b border-white/10">
@@ -228,7 +228,7 @@ export const NowPlayingOverlay: React.FC = () => {
                   is_downloaded: isMinioDone,
                 })
               }
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white transition-colors shrink-0"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 text-xs font-semibold text-white transition-all shadow-md shadow-violet-600/20 shrink-0"
             >
               <Download className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">{isMinioDone ? "Unduh Ulang MinIO" : "Download ke MinIO"}</span>
@@ -291,7 +291,7 @@ export const NowPlayingOverlay: React.FC = () => {
               <button
                 type="button"
                 onClick={toggleShuffle}
-                className={`p-2 rounded-full ${shuffle ? "text-rose-400 bg-white/10" : "text-zinc-400 hover:text-white"}`}
+                className={`p-2 rounded-full ${shuffle ? "text-violet-400 bg-white/10" : "text-zinc-400 hover:text-white"}`}
                 title="Shuffle"
               >
                 <Shuffle className="w-5 h-5" />
@@ -307,7 +307,7 @@ export const NowPlayingOverlay: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsPlaying(!isPlaying)}
-                className="w-14 h-14 rounded-full bg-white text-zinc-950 hover:bg-zinc-200 flex items-center justify-center shadow-xl transition-transform active:scale-95"
+                className="w-14 h-14 rounded-full bg-gradient-to-br from-violet-500 via-fuchsia-500 to-cyan-500 text-white hover:brightness-110 flex items-center justify-center shadow-xl shadow-violet-600/30 transition-transform active:scale-95"
               >
                 {isPlaying ? <Pause className="w-6 h-6 fill-current" /> : <Play className="w-6 h-6 fill-current ml-0.5" />}
               </button>
@@ -323,7 +323,7 @@ export const NowPlayingOverlay: React.FC = () => {
                 type="button"
                 onClick={cycleRepeatMode}
                 className={`p-2 rounded-full ${
-                  repeatMode !== "off" ? "text-rose-400 bg-white/10" : "text-zinc-400 hover:text-white"
+                  repeatMode !== "off" ? "text-violet-400 bg-white/10" : "text-zinc-400 hover:text-white"
                 }`}
                 title={`Repeat: ${repeatMode}`}
               >
@@ -337,7 +337,7 @@ export const NowPlayingOverlay: React.FC = () => {
                 onClick={() => void startRadioFromTrack(currentTrack, false)}
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 hover:bg-white/15 border border-white/10 text-xs font-semibold text-white"
               >
-                <Radio className="w-4 h-4 text-rose-400" />
+                <Radio className="w-4 h-4 text-cyan-300" />
                 Muat Lagu Serupa ke Antrean (Radio)
               </button>
             )}
@@ -359,7 +359,7 @@ export const NowPlayingOverlay: React.FC = () => {
                   onClick={() => setTab(t.id)}
                   className={`py-3.5 text-center border-b-2 transition-colors ${
                     tab === t.id
-                      ? "border-white text-white bg-white/[0.04]"
+                      ? "border-violet-400 text-white bg-white/[0.04]"
                       : "border-transparent text-zinc-400 hover:text-zinc-200"
                   }`}
                 >
@@ -390,7 +390,7 @@ export const NowPlayingOverlay: React.FC = () => {
                       <span className="text-[11px] font-medium text-zinc-200">Putar otomatis</span>
                       <span
                         className={`w-8 h-4.5 rounded-full p-0.5 transition-colors flex items-center ${
-                          autoPlay ? "bg-rose-500 justify-end" : "bg-zinc-600 justify-start"
+                          autoPlay ? "bg-violet-500 justify-end" : "bg-zinc-600 justify-start"
                         }`}
                       >
                         <span className="w-3.5 h-3.5 rounded-full bg-white shadow" />
@@ -408,9 +408,9 @@ export const NowPlayingOverlay: React.FC = () => {
                             key={chip.id}
                             type="button"
                             onClick={() => void changeUpNextMood(chip.id)}
-                            className={`px-3 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
+                            className={`px-3 py-1 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${
                               selected
-                                ? "bg-white text-zinc-950 font-semibold"
+                                ? "bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white font-semibold"
                                 : "bg-white/[0.08] text-zinc-200 hover:bg-white/[0.15]"
                             }`}
                           >
@@ -481,7 +481,7 @@ export const NowPlayingOverlay: React.FC = () => {
 
                   {isAutoQueueLoading && (
                     <div className="flex items-center justify-center gap-2 py-2.5 text-[11px] text-zinc-400">
-                      <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-400" />
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-violet-400" />
                       Menyiapkan lagu berikutnya secara otomatis...
                     </div>
                   )}
@@ -492,7 +492,7 @@ export const NowPlayingOverlay: React.FC = () => {
                 <div className="py-4 px-2">
                   {lyricsLoading ? (
                     <div className="flex items-center justify-center py-12 text-zinc-400 gap-2 text-xs">
-                      <Loader2 className="w-5 h-5 animate-spin text-rose-500" />
+                      <Loader2 className="w-5 h-5 animate-spin text-violet-400" />
                       Memuat lirik lagu...
                     </div>
                   ) : lyrics ? (
@@ -515,7 +515,7 @@ export const NowPlayingOverlay: React.FC = () => {
                     </div>
                   ) : relatedLoading ? (
                     <div className="flex items-center justify-center py-12 text-zinc-400 gap-2 text-xs">
-                      <Loader2 className="w-5 h-5 animate-spin text-rose-500" />
+                      <Loader2 className="w-5 h-5 animate-spin text-violet-400" />
                       Memuat lagu serupa dari YouTube Music...
                     </div>
                   ) : related.length === 0 ? (
@@ -592,7 +592,7 @@ export const NowPlayingOverlay: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => void enqueueTrack(track)}
-                            className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-400 hover:bg-white/10"
+                            className="p-1.5 rounded-lg text-zinc-400 hover:text-violet-400 hover:bg-white/10"
                             title="Download ke MinIO"
                           >
                             <Download className="w-4 h-4" />

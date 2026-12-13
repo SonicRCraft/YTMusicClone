@@ -5,7 +5,8 @@
   body,
   #root {
     height: 100%;
-    background-color: #030303;
+    background-color: #07080f;
+    font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   }
 
   ::-webkit-scrollbar {
@@ -14,16 +15,16 @@
   }
 
   ::-webkit-scrollbar-track {
-    background: #030303;
+    background: #07080f;
   }
 
   ::-webkit-scrollbar-thumb {
-    background: #27272a;
+    background: #23263a;
     border-radius: 9999px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: #3f3f46;
+    background: #4c3f7a;
   }
 }
 
@@ -34,4 +35,38 @@
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+@keyframes eqBounce {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.eq-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 14px;
+}
+
+.eq-bar {
+  width: 2.5px;
+  height: 100%;
+  border-radius: 9999px;
+  background: linear-gradient(to top, #8b5cf6, #22d3ee);
+  transform-origin: bottom;
+  animation: eqBounce 0.9s ease-in-out infinite;
+}
+
+.eq-bar:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.eq-bar:nth-child(3) {
+  animation-delay: 0.4s;
 }
